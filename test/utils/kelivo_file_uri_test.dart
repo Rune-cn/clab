@@ -203,6 +203,22 @@ void main() {
           ),
           'kelivo-file:///upload/doc.pdf',
         );
+        // app.clab fork: Android package-private roots under the new
+        // applicationId must still be recognised.
+        expect(
+          KelivoFileUri.tryEncodeLegacyAbsolutePath(
+            '/data/user/0/app.clab/files/upload/doc.pdf',
+            allowGenericFallback: false,
+          ),
+          'kelivo-file:///upload/doc.pdf',
+        );
+        expect(
+          KelivoFileUri.tryEncodeLegacyAbsolutePath(
+            '/storage/emulated/0/Android/data/app.clab/files/avatars/a.png',
+            allowGenericFallback: false,
+          ),
+          'kelivo-file:///avatars/a.png',
+        );
         // Non-kelivo package must not be claimed without generic fallback.
         expect(
           KelivoFileUri.tryEncodeLegacyAbsolutePath(

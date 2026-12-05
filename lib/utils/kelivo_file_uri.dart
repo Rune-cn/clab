@@ -169,6 +169,7 @@ final class KelivoFileUri {
   static const Set<String> _knownBundleIds = {
     'com.psyche.kelivo',
     'psyche.kelivo',
+    'app.clab',
   };
 
   /// Windows AppData folder name (Flutter BINARY_NAME). Compared

@@ -70,7 +70,7 @@
 
 ### 1.5 改名带来的实际行为差异
 
-1. **Android 文件提供器 authority 自动变化**：AndroidManifest.xml:140 是 ${applicationId}.workspace.documents，现在是 app.clab.workspace.documents。而 lib/utils/kelivo_file_uri.dart:169-172 的白名单只认 com.psyche.kelivo / psyche.kelivo，**需要把 app.clab 补进白名单**，否则沙箱路径 → content URI 的转换会静默失败（见 §12 风险 2）。
+1. **Android 文件提供器 authority 自动变化**：AndroidManifest.xml:140 是 ${applicationId}.workspace.documents，现在是 app.clab.workspace.documents。而 lib/utils/kelivo_file_uri.dart:169-173 的白名单原本只认 com.psyche.kelivo / psyche.kelivo，**已补入 app.clab**（并为 `data/user/0/app.clab/files/` 与 `Android/data/app.clab/files/` 两种路径在 test/utils/kelivo_file_uri_test.dart 中加了用例），否则沙箱路径 → content URI 的转换会静默失败（见 §12 风险 2）。
 2. **已装用户不会升级，而是并存**：applicationId / bundle id 变了，系统视为另一个应用，旧 Kelivo 的数据目录不会继承。要延续数据只能走应用内备份导入（备份/恢复模块已支持，见 §5.6）。
 3. **Apple 侧需要重新注册**：app.clab 及 app.clab.ShareExtension / app.clab.GenerationActivityExtension / app.clab.RunnerTests 需要在开发者后台创建 App ID 并匹配描述文件；App Group 仍是 group.psyche.kelivo，可直接复用。
 4. **Android 快捷方式仍指向旧类名**：res/xml/shortcuts.xml:10 的 targetClass="com.psyche.kelivo.SafeLaunchActivity"——类本身还在，可正常工作；只有把 Kotlin 包一起改名时才需要同步。
@@ -356,7 +356,7 @@ Fork 的注意点：fork 仓库的 Actions 默认关闭，需要在 Actions 页�
 ## 12. 已知问题与风险（按影响排序）
 
 1. **本机 SDK 不达标**：Flutter 3.24.5 无法 pub get / analyze / 构建，必须先装 3.47.6。本次改名的 5 个文件因此**未经编译验证**，只做了文本与结构校验。
-2. **文件 URI 白名单未同步**（功能性 bug 风险）：lib/utils/kelivo_file_uri.dart:169-172 只认 com.psyche.kelivo / psyche.kelivo，而 authority 已变成 app.clab.workspace.documents。需要补 app.clab，并跑相关单测。
+2. **文件 URI 白名单已修，待跑测试**：lib/utils/kelivo_file_uri.dart:169-173 现在同时认 com.psyche.kelivo / psyche.kelivo / app.clab；test/utils/kelivo_file_uri_test.dart 已加两条 app.clab 用例。因本机 SDK 不达标，`flutter test test/utils/kelivo_file_uri_test.dart` 尚未执行——这是本改动唯一未完成的验证环节。运行时 authority 本身不用改：WorkspaceDocumentsProvider.kt:30 与测试都用 `context.packageName + ".workspace.documents"` 动态推导。
 3. **升级路径断裂**：包名/bundle id 变化后旧安装不被覆盖，数据需靠备份迁移；iOS App Group 仍指向 group.psyche.kelivo，若换开发者账号需重新注册。
 4. **Apple 侧未注册**：app.clab.* 这些 App ID、扩展 target 的描述文件都还不存在，iOS/macOS 真机签名会失败。
 5. **Android 显示名仍是 Kelivo**（AndroidManifest.xml:42），快捷方式 targetClass 仍是 com.psyche.kelivo.SafeLaunchActivity。
@@ -386,7 +386,7 @@ flutter test
 
 ### 13.2 打通并验证改名
 
-1. 在 lib/utils/kelivo_file_uri.dart 的 _knownBundleIds 中加入 app.clab，跑相关测试。
+1. [已改] lib/utils/kelivo_file_uri.dart 的 _knownBundleIds 已加入 app.clab；升级 Flutter 后执行 `flutter test test/utils/kelivo_file_uri_test.dart` 完成验证。
 2. Android：flutter build apk --debug 后用 aapt dump badging 确认 package=app.clab、authorities=app.clab.workspace.documents。
 3. iOS/macOS：在开发者后台创建 app.clab、app.clab.ShareExtension、app.clab.GenerationActivityExtension、app.clab.RunnerTests，复用 App Group group.psyche.kelivo，再 flutter build ipa / flutter build macos。
 4. macOS 公证按 docs/macos-signing.md。
@@ -451,7 +451,7 @@ git merge upstream/master        # 或 git rebase upstream/master
 | lib/core/services/mcp/* | MCP 传输、OAuth、工具桥 |
 | lib/core/services/memory/memory_pipeline.dart | 长期记忆管线 |
 | lib/core/services/backup/restore_* | 恢复流水线与回滚 |
-| lib/utils/kelivo_file_uri.dart:169-176 | 文件 URI 白名单（需补 app.clab） |
+| lib/utils/kelivo_file_uri.dart:169-176 | 文件 URI 白名单（已含 app.clab，:176 为 Windows 目录名） |
 | android/app/build.gradle.kts:21 | applicationId = app.clab |
 | android/app/src/main/AndroidManifest.xml:117/:140 | OAuth scheme / 文件提供器 authority |
 | ios/Runner.xcodeproj/project.pbxproj | iOS bundle id |
