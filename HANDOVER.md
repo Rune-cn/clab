@@ -1,0 +1,474 @@
+# clab 交接文档
+
+> 仓库：https://github.com/Rune-cn/clab（默认分支 master）
+> 上游：https://github.com/Chevey339/kelivo
+> 基线提交：b5c1e85ad79c9454e2374f4190ad13d5112aefa9（2026-12-05，feat(chat): add message favorites with fast long-chat previews）
+> 文档时间：2026-12-05
+
+---
+
+## 0. 速览
+
+| 项目 | 值 |
+| --- | --- |
+| Fork 地址 | https://github.com/Rune-cn/clab |
+| Android 应用包名（applicationId） | `app.clab` |
+| iOS Bundle ID | `app.clab`（扩展：app.clab.ShareExtension / app.clab.GenerationActivityExtension / app.clab.RunnerTests） |
+| macOS Bundle ID | `app.clab`（恢复测试壳：app.clab.restoreharness） |
+| Dart 包名 | `Kelivo`（未改，导入为 package:Kelivo/...） |
+| Android namespace | `com.psyche.kelivo`（未改，与原生 JNI 绑定） |
+| 应用版本 | 1.3.8+91（pubspec.yaml） |
+| 技术栈 | Flutter / Dart + Provider + Drift(SQLite FTS5) |
+| 平台 | Android、iOS、macOS、Windows、Linux（仓库另带 web PWA 资源） |
+| 许可证 | AGPL-3.0（LICENSE 沿用上游） |
+| 代码规模 | lib 1512 个 .dart / 716,125 行；test 1287 个测试文件；integration_test 63 个 |
+| 上游热度 | 4901 stars / 568 forks（fork 时点） |
+
+一句话：Flutter 写的跨平台 LLM 聊天客户端，核心卖点是「手机上跑 Linux 沙箱 + 8 个 Agent 工具 + MCP + 长期记忆」，代码量约 70 万行，功能面远超普通聊天壳。
+
+---
+
+## 1. 本次 fork 与改名做了什么
+
+### 1.1 仓库层
+
+- 用 `gh repo fork Chevey339/kelivo --fork-name clab` 在 Rune-cn 账号下创建 **clab**，默认分支 master，完整副本（5794 个被跟踪文件）。
+- 本地克隆于 C:\Users\Administrator\Downloads\2\clab；origin = https://github.com/Rune-cn/clab.git；尚未添加 upstream remote。
+
+### 1.2 应用标识层（包名 app.clab）
+
+改动 5 个文件、19 增 19 删：
+
+| 文件 | 位置 | 改动 |
+| --- | --- | --- |
+| android/app/build.gradle.kts | :21 | applicationId "com.psyche.kelivo" → "app.clab" |
+| ios/Runner.xcodeproj/project.pbxproj | 905,1011,1031,1051,1069,1096,1262,1315,1343,1372,1401,1431 | psyche.kelivo → app.clab（含 Runner / ShareExtension / GenerationActivityExtension / RunnerTests） |
+| macos/Runner.xcodeproj/project.pbxproj | 514,529,544,879 | com.psyche.kelivo → app.clab |
+| macos/Runner/Configs/AppInfo.xcconfig | :11 | PRODUCT_BUNDLE_IDENTIFIER = app.clab（PRODUCT_NAME 仍为 kelivo） |
+| macos/Runner/Configs/RestoreHarness.xcconfig | :5 | app.clab.restoreharness |
+
+校验：两个 Info.plist 仍为合法 plist；iOS pbxproj 花括号 260/260 平衡；git diff --stat 只有上述 5 个文件。
+
+### 1.3 为什么 namespace 和 Dart 包名不动
+
+- **Android namespace / Kotlin-Java 包名**（com.psyche.kelivo，目录 android/app/src/main/kotlin/com/psyche/kelivo/）与 vendored PRoot 的 JNI 符号（Java_com_psyche_kelivo_workspace_PtyJni_*，android/app/src/main/cpp/termux_pty.cpp、jniLibs/NOTICE）以及 R 类引用深度耦合，改动面 100+ 文件且本机无法编译验证。Android 允许 applicationId ≠ namespace，所以只改 applicationId。
+- **Dart 包名 Kelivo** 不能带点（pub 包名规则），且 9308 处 package:Kelivo/ 导入、drift_schemas JSON、analysis_options.yaml 都内嵌这个名字。要改是纯机械替换，但需完整跑通 pub get + analyze + 全量测试后才能确认，见 §13.3。
+
+### 1.4 仍然沿用上游的标识（后续要改时按此表推进）
+
+| 标识 | 现值 | 位置 |
+| --- | --- | --- |
+| Android namespace / 所有 Kotlin、Java 包 | com.psyche.kelivo | android/app/src/main/kotlin/com/psyche/kelivo/**、java/com/psyche/kelivo/** |
+| Android 显示名 | Kelivo | android/app/src/main/AndroidManifest.xml:42（android:label） |
+| MCP OAuth 回调 scheme | psyche.kelivo | AndroidManifest.xml:117；android/.../OAuthHandler.kt:23 CALLBACK_SCHEME；ios/Runner/Info.plist:46；iOS 另见 :42 psyche.kelivo.oauth-return |
+| iOS App Group | group.psyche.kelivo | ios/Runner/Info.plist:135、ios/ShareExtension/Info.plist、ios/Runner/Runner.entitlements |
+| macOS PRODUCT_NAME | kelivo | macos/Runner/Configs/AppInfo.xcconfig:8 |
+| Windows 可执行名 / 窗口类 | kelivo / KelivoMutex | windows/CMakeLists.txt:3 project(kelivo)、:7 BINARY_NAME "kelivo"、windows/runner/main.cpp |
+| Linux / Web 标识 | kelivo | linux/、web/manifest.json（name/short_name） |
+| Dart 包名 | Kelivo | pubspec.yaml:1 |
+| UI 文案与 README 链接 | Kelivo / Chevey339/kelivo | lib/l10n/*.arb、README.md |
+
+### 1.5 改名带来的实际行为差异
+
+1. **Android 文件提供器 authority 自动变化**：AndroidManifest.xml:140 是 ${applicationId}.workspace.documents，现在是 app.clab.workspace.documents。而 lib/utils/kelivo_file_uri.dart:169-172 的白名单只认 com.psyche.kelivo / psyche.kelivo，**需要把 app.clab 补进白名单**，否则沙箱路径 → content URI 的转换会静默失败（见 §12 风险 2）。
+2. **已装用户不会升级，而是并存**：applicationId / bundle id 变了，系统视为另一个应用，旧 Kelivo 的数据目录不会继承。要延续数据只能走应用内备份导入（备份/恢复模块已支持，见 §5.6）。
+3. **Apple 侧需要重新注册**：app.clab 及 app.clab.ShareExtension / app.clab.GenerationActivityExtension / app.clab.RunnerTests 需要在开发者后台创建 App ID 并匹配描述文件；App Group 仍是 group.psyche.kelivo，可直接复用。
+4. **Android 快捷方式仍指向旧类名**：res/xml/shortcuts.xml:10 的 targetClass="com.psyche.kelivo.SafeLaunchActivity"——类本身还在，可正常工作；只有把 Kotlin 包一起改名时才需要同步。
+
+---
+
+## 2. 产品能力（读懂这个仓库的前提）
+
+### 2.1 模型与供应商
+
+- 原生协议：OpenAI Chat Completions / Responses API、Google Gemini / Vertex AI、Anthropic Claude，以及任意 OpenAI 兼容端点（含自建）。
+- 内置预设：OpenAI、Gemini、Claude、DeepSeek、OpenRouter、SiliconFlow、阿里云、智谱、xAI、字节等。
+- 账号登录：ChatGPT(Codex)、Grok、Kimi Code 账号直连，可同步可用模型与额度。
+- 每模型可配模态、工具、推理档位（off → max / 自定义 token 预算）；供应商侧工具（原生搜索、URL context、代码执行、图像生成）。
+- 多 Key 负载均衡（轮询 / 优先级 / 最少使用 / 随机）+ 失败统计；自定义 header、请求体、HTTP/SOCKS5 代理；Claude prompt caching；指数退避重试。
+
+### 2.2 Agent 与工作区（本项目的差异化核心）
+
+- 会话可绑定 workspace，模型获得 8 个工具：shell、read_file、view_image、write_file、edit_file、list_dir、glob、grep；输出流式、文件改动以 diff 呈现、越权访问需审批。
+- 手机上跑 Linux：Android 走 PRoot（Ubuntu / Debian / Alpine / 自导入 rootfs），iOS 内置 iSH + Alpine；应用内可装 Python/Node/Git/SSH，镜像测速切换。
+- 桌面：直接调用系统 shell，可管理目录或链接本机任意目录。
+- 文件与终端：移动端内置终端，最多挂载 10 个外部目录（只读/读写）；桌面用系统终端。
+- Skills（SKILL.md 目录，Markdown/zip/GitHub URL 导入）、MCP（Streamable HTTP / SSE / STDIO + OAuth + 逐工具审批）、Ask-user 工具、设备工具（日历/定位/健康/屏幕时间）、定时任务（Android/桌面）。
+
+### 2.3 会话与上下文
+
+助手（每助手独立模型/系统提示/模板变量/预设消息/采样参数/工具/MCP/技能/工作区/快捷短语/正则替换/头像/背景）+ 标签分组；长期记忆（后台管线抽取 identity/workflow/voice/instructions 四类，去重合并，可全局或单助手）；世界书；指令注入；上下文压缩、分支、响应版本、临时会话、追问建议。
+
+### 2.4 搜索、语音、视觉、渲染
+
+24 家网页搜索、多 TTS/ASR 供应商、多模态输入（图片/PDF/Word/代码/音频）、OCR、图像生成、就地翻译；Markdown + 代码高亮 + LaTeX + Mermaid + HTML 预览，消息导出 Markdown/纯文本/图片，长会话小地图，统计热力图与 token 账单。
+
+### 2.5 平台差异（README 摘要）
+
+| 能力 | Android | iOS | macOS / Windows / Linux |
+| --- | --- | --- | --- |
+| 工作区运行时 | Linux 沙箱（PRoot） | Linux 沙箱（iSH） | 原生 shell |
+| 发行版 | Ubuntu/Debian/Alpine/导入 rootfs | Alpine（内置） | — |
+| 终端 | 应用内 | 应用内 | 系统终端 |
+| 外部目录 | 最多挂 10 个 | 最多挂 10 个 | 任意本机目录 |
+| MCP STDIO | 沙箱内 | 沙箱内 | 原生 |
+| 定时任务 | ✓ | — | ✓ |
+| 后台生成 | 通知 / Live Updates / 悬浮胶囊 | 额外后台时间 / Live Activities | 仅应用运行时 |
+| 设备工具 | 日历、定位、屏幕时间 | 日历、定位、天气、提醒、健康 | — |
+| 全局快捷键 / 托盘 | — | — | ✓ |
+
+桌面工作区命令以用户权限执行，**没有沙箱**。
+
+---
+
+## 3. 技术栈与版本门槛
+
+| 层 | 选型 | 说明 |
+| --- | --- | --- |
+| UI | Flutter | 移动/桌面双布局；主题、壁纸、字体系统 |
+| 状态 | Provider | lib/core/providers（26 个 provider） |
+| 存储 | Drift + SQLite（FTS5、json1） | lib/core/database；build.yaml 显式开启 fts5/json1 |
+| 网络 | 自研封装 | lib/core/services/api/* |
+| 渲染 | markstream（本地包）、flutter_math_fork、Mermaid（assets/mermaid.min.js） | 流式 Markdown |
+| 终端/编辑器 | terminal_view、re_editor、termux（本地包） | 工作区终端与代码编辑 |
+| 浏览器 | flutter_inappwebview_*（本地包） | 内置浏览器与页面卡片 |
+| 图标/动画 | lucide_icons_flutter、flutter_animate、animations | 项目规范强制 |
+
+**版本门槛（第一道坎）**
+
+- pubspec.yaml：sdk ^3.12.1、flutter >=3.44.9。
+- README 与 .github/workflows/pr-check.yml 使用 **Flutter 3.47.6（Dart 3.13）**。
+- 本机 D:\dev\flutter 是 **3.24.5 / Dart 3.5.4**，低于门槛 → flutter pub get 会直接因 SDK 约束失败。**接手第一步必须是升级 Flutter。**
+
+**本地 path 依赖（18 个，都在 dependencies/ 下，不需要单独安装）**
+
+downsize、flutter_inappwebview_{android,ios,macos,windows}、flutter_math_fork、flutter_tts、flutter-permission-handler、liquid_glass_widgets、markstream、mcp_client、re_editor、terminal_view、termux、tray_manager、val_latex、vector_graphics_compiler、webview_windows。
+
+其中 sqlite3 通过 dependency_overrides 固定到 git commit 8db87537775047cdde00353f09afb1521befbeec（FTS/自定义函数依赖），**不要随手 flutter pub upgrade --major-versions**。
+
+---
+
+## 4. 目录结构与分层
+
+```
+lib/
+  main.dart                  # 1548 行，启动与全局装配
+  features/<feature>/        # 26 个功能域，各含 pages/ widgets/ models/ utils/
+  core/
+    providers/               # 26 个状态对象
+    services/                # 24 个服务域（api/ sandbox/ workspace/ mcp/ memory/ backup/ ...）
+    database/                # Drift 定义、迁移、仓库、启动闸门
+  shared/                    # widgets/ dialogs/ responsive/（ResponsiveHelper）
+  desktop/                   # 桌面专属页面与壳
+  l10n/                      # ARB 与生成代码
+  theme/ utils/
+android/ ios/ macos/ windows/ linux/ web/
+dependencies/                # 18 个本地 path 包
+drift_schemas/               # v1..v9 已发布 schema 快照（冻结）
+test/ integration_test/ test_goldens/ tool/ docs/ assets/
+```
+
+功能域：assistant, backup, browser, chat, dev, favorites, home, instruction_injection, intelligent_ui, mcp, media, migration, model, provider, quick_phrase, safe_launch, scan, scheduled_tasks, search, settings, side_panel, stats, translate, update, workspace, world_book。
+
+服务域：api, asr, auth, backup, browser, chat, fonts, logging, mcp, media, memory, migration, model_catalog, model_spec, network, sandbox, search, skills, storage, tools, tts, update, usage, workspace。
+
+规范要点（AGENTS.md 强制）：桌面/移动分别建布局并用 ResponsiveHelper 合流；优先用 lib/shared/widgets 与 lib/shared/dialogs 里的既有组件；桌面端禁用任何 bottom sheet；图标只用 lucide_icons_flutter；不写向后兼容层，旧路径直接删；按层生长，先端到端可用再加能力。
+
+---
+
+## 5. 运行时主线
+
+### 5.1 启动
+
+- 入口 lib/main.dart（1548 行）：装配 Provider、初始化数据库、注册全局错误处理，然后进入 home。
+- 数据库打开前有多道闸门：lib/core/database/database_installation_gate.dart、business_startup_gate.dart、empty_database_recovery_guard.dart、startup_recovery_service.dart、startup_failure_report.dart。启动失败会落成可诊断报告而不是白屏。
+- AppDatabase.open 同时注册搜索分词函数 kelivo_search_text（message_search_fts 依赖）。
+
+### 5.2 一次生成的消息流
+
+```
+chat UI → lib/features/home/controllers/chat_actions.dart（发送入口，ChatApiService.sendMessageStream 调用在 :2956）
+        → lib/features/home/services/message_builder_service.dart（108 KB，构造上下文/附件/工具声明）
+        → lib/features/home/services/message_generation_service.dart（55 KB，一轮生成的生命周期）
+        → lib/core/services/api/chat_api_service.dart（976 行，统一请求与取消）
+        → providers/{openai_chat_completions,openai_responses,google_gemini,google_vertex,claude_official}.dart
+        → api/stream/sse_decode_loop.dart → stream_chunk_handler.dart（增量写库）
+        → api/generation/tool_loop_runner.dart（工具调用闭环，多轮）
+        → tool_handler_service.dart → workspace / MCP / 本地工具
+        → 落库 message_rows / message_part_rows / generation_run_rows / usage_event_rows
+```
+
+流式与工具循环的契约见 docs/ai-stream.md。
+
+### 5.3 工作区与沙箱
+
+- 工具实现：lib/core/services/workspace/workspace_tools_service.dart（1683 行），配套 workspace_file_access.dart、workspace_file_permissions.dart、unified_diff.dart（编辑 diff）、atomic_file.dart、environment_output_redactor.dart（环境变量脱敏）。
+- 通道：lib/core/services/sandbox/workspace_channel.dart → channel_command_run.dart / channel_pty_session.dart。
+- Android 实现在 Kotlin：com.psyche.kelivo.workspace 下的 ProotCommand / RootfsExtractor / PtyJni / WorkspaceDocumentsProvider 等；iOS 走 ios_ish_runtime.dart；桌面走 desktop_process_runtime.dart。
+- 审批：lib/features/home/services/tool_approval_service.dart。
+
+### 5.4 MCP
+
+lib/core/services/mcp/：mcp_oauth_service.dart、mcp_tool_service.dart、workspace_stdio_command.dart（移动端 STDIO 在沙箱内执行）、stdio_command_resolver.dart；状态在 lib/core/providers/mcp_provider.dart（3445 行）与 mcp_workspace_pool.dart。文档 docs/mcp-oauth.md。
+
+### 5.5 长期记忆
+
+lib/core/services/memory/memory_pipeline.dart（844 行）+ memory_repository.dart；状态 lib/core/providers/memory_provider_v2.dart。后台跑「判断是否值得记 → 抽取 → 去重合并 → 注入」，注入内容保持稳定以命中 prompt 缓存。
+
+### 5.6 备份与恢复（约 50 个文件，本仓库最复杂的子系统之一）
+
+lib/core/services/backup/：local_snapshot_service.dart（本地快照）、backup_isolate_runner.dart（后台 isolate）、chatbox_backup_archive.dart / cherry_importer.dart（外部格式导入）、s3_client.dart（对象存储）、s3_backup_provider，以及 restore_* 一整套「预演 → 暂存 → 切换 → 回执」流程（restore_bundle_staging/preparation、restore_lease_lock、restore_cutover_executor、restore_receipt、restore_startup_gate）。恢复失败会自动回滚到上一份数据库。
+
+### 5.7 搜索与索引
+
+message_search_fts 是在 SQLite worker 上用 kelivo_search_text 分词派生出来的索引；删除消息必须同步清理。AGENTS.md 对 messageFavorite 有专门约定：extension_entity_rows 中 kind=messageFavorite 的 id 即消息 id，删消息路径必须一并删，启动时 MessageFavoritesProvider 兜底清扫。
+
+---
+
+## 6. 数据层
+
+- Drift，AppDatabase.currentSchemaVersion = 9（lib/core/database/app_database.dart:864）。
+- v9 结构：39 个表/虚拟表实体 + 28 个索引。分组：
+  - 会话与消息：conversation_rows、message_rows、message_part_rows、message_prompt_rows、message_asset_rows、tombstone_rows
+  - 生成：generation_run_rows、generation_topic_rows、generation_batch_rows、generation_item_rows
+  - 助手与记忆：assistant_rows、assistant_tag_rows、assistant_memory_rows、memory_entry_rows、user_profile_field_rows、world_book_rows、instruction_injection_rows、quick_phrase_rows
+  - 供应商与工具：provider_rows、provider_group_rows、provider_artifact_rows、mcp_server_rows、conversation_mcp_server_rows、search_service_rows、tts_service_rows
+  - 资源与账本：asset_rows、asset_gc_rows、gc_audit_rows、asset_reference_dirty_rows、usage_event_rows、usage_day_rows
+  - 其他：preference_rows、chat_storage_meta_rows、extension_entity_rows、gen_ui_* 状态与 FTS 表
+- 仓库层：lib/core/database/chat_database_repository.dart（约 1900 行，含 _validateRawSchema 精确列序校验）、business_repository.dart、message_search_index.dart、media_repository.dart、usage_ledger_repository.dart。
+- 结构迁移 SOP（lib/core/database/schema_migrations.dart:32-58 原文要点）：
+  1. 只允许在表**末尾**追加列（仓库校验列序，只有追加列才能让 ALTER TABLE ADD COLUMN 与 createAll 一致）；
+  2. 递增 currentSchemaVersion，并把新版本号加入 publishedSchemaVersions；
+  3. 依次执行并提交产物：
+
+```bash
+dart run build_runner build
+dart run drift_dev schema dump lib/core/database/app_database.dart drift_schemas/app_database/
+dart run drift_dev schema generate drift_schemas/app_database/ test/core/database/generated_schema/
+dart run drift_dev schema steps drift_schemas/app_database/ lib/core/database/schema_versions.dart
+```
+
+     已发布的 drift_schema_vN.json 是冻结的，**绝不重新 dump**；
+  4. 在 AppDatabase.migration 的 stepByStep 里补相邻版本的回调（注意：新建索引不会自动创建，必须 m.create(schema.idxXxx)）；
+  5. 把新列名追加到 ChatDatabaseRepository._validateRawSchema 对应的列表。
+- 另有一个独立的**备份归档格式版本**（DataSync._backupFormatVersion），与数据库 schema 各自独立递增。
+- 内存数据库测试必须传 setup: AppDatabase.installSearchFunctions（示例 test/support/business_test_harness.dart）。
+
+---
+
+## 7. 构建与运行
+
+### 7.1 环境
+
+- Flutter **3.47.6**（Dart 3.13）；低于 3.44.9 无法解析 SDK 约束。
+- 各平台工具链；Android 需 python3 + curl + tar（Gradle 会自动下载 PRoot 二进制）。
+- 本机已有：Android SDK D:\dev\android-sdk、JDK 17/21、git 2.54；缺的是新版 Flutter。
+
+### 7.2 首次运行
+
+```bash
+flutter --version          # 确认 >= 3.47.6
+flutter pub get
+flutter run -d <device-id>
+```
+
+### 7.3 分平台构建
+
+```bash
+flutter build apk --release          # Android，可加 --split-per-abi
+flutter build ipa --release          # iOS，需要签名证书与描述文件
+flutter build macos --release        # macOS
+flutter build windows --release      # Windows，需 VS "Desktop development with C++"
+flutter build linux --release        # Linux，需 GTK 开发包
+```
+
+平台前置（README）：
+
+- Linux：clang cmake ninja-build pkg-config libgtk-3-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libkeybinder-3.0-dev libayatana-appindicator3-dev
+- iOS：brew install meson ninja llvm lld；Xcode 构建过程会编译 iSH 沙箱并自动准备 Alpine 镜像
+- Android：Gradle 的 fetchProot 任务调用 tool/fetch_proot.sh 下载 PRoot（校验文件 tool/proot_checksums.txt）
+- AppImage：tool/build_appimage.sh + tool/bundle_appimage_gtk.sh
+
+### 7.4 签名与产物
+
+- Android release 签名读 android/key.properties（storeFile / storePassword / keyAlias / keyPassword，android/app/build.gradle.kts:53-76）；文件不存在则走默认签名，正式发布前必须补齐。
+- macOS 签名 + 公证：docs/macos-signing.md 与 tool/macos_sign_and_notarize.sh。
+- 注意：Windows 产物仍是 kelivo.exe、Linux 产物仍是 kelivo、macOS PRODUCT_NAME 仍是 kelivo——只有应用 ID 变成 app.clab。
+
+### 7.5 代码生成与本地化
+
+```bash
+flutter pub get --directory tool/l10n --enforce-lockfile
+flutter gen-l10n
+dart run build_runner build          # 改 Drift 表后必须跑
+python3 tool/l10n/translate.py sync
+python3 tool/l10n/translate.py check
+```
+
+---
+
+## 8. CI 与发布
+
+| workflow | 用途 | Flutter 版本 |
+| --- | --- | --- |
+| pr-check.yml | PR 门禁：格式检查（仅改动文件）、analyze、l10n check、双包测试 | 3.47.6 |
+| build.yml | 手动全平台构建（master channel），可选发 Release | master |
+| build-stable-47.yml | 手动全平台构建（当前主线） | 3.47.6 |
+| build-stable-44.yml | 旧版本线构建 | 3.44.x |
+| build-stable.yml | 更旧版本线构建 | 3.35.7 |
+| build-linux-arm64.yml | Linux arm64 构建 | — |
+
+PR 门禁实际步骤：root / dependencies/markstream / tool/l10n 三处 flutter pub get --enforce-lockfile，再 dart format --set-exit-if-changed（只查改动文件）、dart analyze --fatal-infos、l10n 校验、两套 flutter test。
+
+Fork 的注意点：fork 仓库的 Actions 默认关闭，需要在 Actions 页手动启用；workflow 里若引用上游 secrets（发布 token、Apple 证书）需自备。
+
+---
+
+## 9. 测试
+
+- test/ 1287 个 .dart；integration_test/ 63 个；test_goldens/ 有独立的 golden 测试与 Markdown 夹具（test_goldens/README.md）。
+- 日常：flutter test <改动的测试目录或文件>；合并大特性才跑全量 + (cd dependencies/markstream && flutter test)。
+- test/perf/*_bench.dart 是基准脚本（无 expect，默认 glob 也会跳过），要手动指定路径跑。
+- 静态检查：dart analyze --fatal-infos lib test integration_test tool，markstream 单独一份。
+
+---
+
+## 10. 开发约定（AGENTS.md 摘要）
+
+- 功能按 lib/features/<feature>/ 组织；页面必须给桌面和移动两套布局（除非极简），用 ResponsiveHelper 合流。
+- 状态用 Provider；数据库用 Drift；本地化只改 app_en.arb / app_zh.arb 两个源。
+- UI 只用项目自带组件（SectionCard、CustomBottomSheet、IosFormTextField、IosCheckbox、InteractiveDrawer 等）；图标只用 lucide_icons_flutter；动效用 flutter_animate / animations；**桌面端禁用底部弹层**。
+- 不保留向后兼容：删旧路径而不是加兼容层；不写投机抽象；先做最小可跑闭环再加层。
+- 提交前：dart format 改动文件 + analyze + 相关测试。
+
+---
+
+## 11. 本地化工作流
+
+- 源文件：lib/l10n/app_en.arb（模板，含 @key.description）、lib/l10n/app_zh.arb。
+- 生成/翻译产物：app_zh_Hans.arb、app_zh_Hant.arb、app_ko.arb、app_ru.arb、app_tr.arb、app_localizations*.dart、tool/l10n/state/*.json。
+- 流程：改两个源 ARB → python3 tool/l10n/translate.py sync → python3 tool/l10n/translate.py check → 一起提交 ARB、state、生成的 Dart。
+- 规则：每个英文 key 必须有 @key.description 说明出现位置/含义/占位符，含义变化时同步更新；两套源 key 集合必须完全一致。
+- 详细说明：tool/l10n/README.md。当前界面语言：英语、简体中文、繁体中文、韩语、俄语、土耳其语。
+
+---
+
+## 12. 已知问题与风险（按影响排序）
+
+1. **本机 SDK 不达标**：Flutter 3.24.5 无法 pub get / analyze / 构建，必须先装 3.47.6。本次改名的 5 个文件因此**未经编译验证**，只做了文本与结构校验。
+2. **文件 URI 白名单未同步**（功能性 bug 风险）：lib/utils/kelivo_file_uri.dart:169-172 只认 com.psyche.kelivo / psyche.kelivo，而 authority 已变成 app.clab.workspace.documents。需要补 app.clab，并跑相关单测。
+3. **升级路径断裂**：包名/bundle id 变化后旧安装不被覆盖，数据需靠备份迁移；iOS App Group 仍指向 group.psyche.kelivo，若换开发者账号需重新注册。
+4. **Apple 侧未注册**：app.clab.* 这些 App ID、扩展 target 的描述文件都还不存在，iOS/macOS 真机签名会失败。
+5. **Android 显示名仍是 Kelivo**（AndroidManifest.xml:42），快捷方式 targetClass 仍是 com.psyche.kelivo.SafeLaunchActivity。
+6. **构建期要联网**：Gradle 会下载 PRoot 二进制（tool/fetch_proot.sh），iOS 会拉 iSH/Alpine 依赖；离线环境会卡住。
+7. **仓库跟踪了构建产物** android/build/reports/problems/problems-report.html——提交时别被它干扰，最好后续删掉并加进 .gitignore。
+8. **Fork 的 Actions 默认关闭**，需要手动启用才能看到 CI 结果。
+9. **巨型文件带来的维护成本**：lib/core/providers/settings_provider.dart 7775 行、message_builder_service.dart 108 KB、chat_actions.dart 单文件含数千行发送逻辑、mcp_provider.dart 3445 行。改这些文件前先读调用链，避免全局回归。
+10. **依赖钉死在 git**：dependency_overrides 把 sqlite3 固定到 8db8753…，升级 Flutter/Dart 时要确认该 commit 仍可编译。
+11. **品牌未统一**：README/badges 指向上游，web/manifest.json、Windows/Linux 二进制名仍是 kelivo。
+12. **许可证 AGPL-3.0**：仓库沿用上游 LICENSE。
+
+---
+
+## 13. 接手清单
+
+### 13.1 环境（必须先做）
+
+```bash
+# 安装 Flutter 3.47.6（与 CI 对齐）
+flutter --version
+cd C:\Users\Administrator\Downloads\2\clab
+flutter pub get
+flutter pub get --directory tool/l10n --enforce-lockfile
+dart analyze --fatal-infos lib test integration_test tool
+flutter test
+```
+
+### 13.2 打通并验证改名
+
+1. 在 lib/utils/kelivo_file_uri.dart 的 _knownBundleIds 中加入 app.clab，跑相关测试。
+2. Android：flutter build apk --debug 后用 aapt dump badging 确认 package=app.clab、authorities=app.clab.workspace.documents。
+3. iOS/macOS：在开发者后台创建 app.clab、app.clab.ShareExtension、app.clab.GenerationActivityExtension、app.clab.RunnerTests，复用 App Group group.psyche.kelivo，再 flutter build ipa / flutter build macos。
+4. macOS 公证按 docs/macos-signing.md。
+5. 在 GitHub 仓库 Settings → Actions 启用 workflows。
+
+### 13.3 可选：把 Dart 包名也改成 clab
+
+机械替换，但必须整跑一遍验证：
+
+```bash
+# 1) pubspec.yaml: name: Kelivo -> name: clab
+# 2) 全仓替换 package:Kelivo/ -> package:clab/
+#    - lib/** test/** integration_test/** tool/** dependencies/markstream/**
+#    - drift_schemas/app_database/*.json 内的 import 字符串
+#    - analysis_options.yaml 的 exclude 路径
+#    - AGENTS.md / CLAUDE.md / docs 里的说明
+# 3) flutter pub get && dart analyze --fatal-infos lib test integration_test tool
+# 4) flutter test
+```
+
+影响面：约 9308 处导入、1512 个 lib 文件；drift 生成的 app_database.g.dart 与 schema_versions.dart 也会跟着变。
+
+### 13.4 可选：品牌统一
+
+- Android：AndroidManifest.xml:42 的 android:label 与 res/values/strings.xml 的 app_name；assets/app_icon*.png 与 flutter_launcher_icons.yaml。
+- iOS/macOS：Info.plist 的 CFBundleDisplayName、PRODUCT_NAME（macos/Runner/Configs/AppInfo.xcconfig:8）、窗口标题。
+- Windows：windows/CMakeLists.txt:3/:7、windows/runner/main.cpp 的 KelivoMutex/窗口类、Runner.rc。
+- Linux：linux/ 下的 APPLICATION_ID、my_application 名称。
+- Web：web/manifest.json、web/index.html。
+- 若要改 OAuth scheme（psyche.kelivo），必须四处同时改：AndroidManifest.xml:117、OAuthHandler.kt:23、ios/Runner/Info.plist:42/:46、以及服务端 OAuth 回调白名单。
+
+### 13.5 与上游同步
+
+```bash
+git remote add upstream https://github.com/Chevey339/kelivo.git
+git fetch upstream
+git merge upstream/master        # 或 git rebase upstream/master
+```
+
+改名改动集中在 5 个文件，冲突面很小；冲突高发区是 lib/l10n/、lib/core/database/app_database.g.dart、schema_versions.dart（生成物）。
+
+---
+
+## 14. 关键文件索引
+
+| 文件 | 作用 |
+| --- | --- |
+| lib/main.dart（1548 行） | 启动与全局装配 |
+| lib/core/providers/settings_provider.dart（7775 行） | 设置总线 |
+| lib/core/database/app_database.dart:864 | currentSchemaVersion = 9 |
+| lib/core/database/schema_migrations.dart:32-58 | 加 schema 版本的 SOP |
+| lib/core/database/chat_database_repository.dart | 安装/校验/迁移/快照分类 |
+| lib/core/services/api/chat_api_service.dart（976 行） | 统一请求入口 |
+| lib/core/services/api/providers/* | 各协议适配器 |
+| lib/core/services/api/stream/* | SSE 分帧与增量解析 |
+| lib/core/services/api/generation/tool_loop_runner.dart | 工具循环 |
+| lib/features/home/controllers/chat_actions.dart:2956 | 发送入口 |
+| lib/features/home/services/message_builder_service.dart | 上下文与请求构造（108 KB） |
+| lib/features/home/services/message_generation_service.dart | 生成生命周期（55 KB） |
+| lib/core/services/workspace/workspace_tools_service.dart（1683 行） | 8 个 Agent 工具 |
+| lib/core/services/sandbox/* | PRoot / iSH / 通道 |
+| lib/core/services/mcp/* | MCP 传输、OAuth、工具桥 |
+| lib/core/services/memory/memory_pipeline.dart | 长期记忆管线 |
+| lib/core/services/backup/restore_* | 恢复流水线与回滚 |
+| lib/utils/kelivo_file_uri.dart:169-176 | 文件 URI 白名单（需补 app.clab） |
+| android/app/build.gradle.kts:21 | applicationId = app.clab |
+| android/app/src/main/AndroidManifest.xml:117/:140 | OAuth scheme / 文件提供器 authority |
+| ios/Runner.xcodeproj/project.pbxproj | iOS bundle id |
+| macos/Runner/Configs/AppInfo.xcconfig:11 | macOS bundle id |
+| tool/l10n/translate.py | 本地化同步/校验 |
+| AGENTS.md / CLAUDE.md | 开发与提交规范（CLAUDE.md 只有 @AGENTS.md） |
+| docs/ | 流式、MCP OAuth、Provider OAuth、macOS 签名、工作区 Web App、浏览器、genui 设计稿 |
+| test_goldens/README.md | golden 测试说明 |
+
+---
+
+## 15. 术语
+
+- **PRoot**：Android 上的用户态 chroot/ptrace 方案，让手机跑完整 Linux rootfs。
+- **iSH**：iOS 上的 x86 模拟用户态 Linux，仓库内置 Alpine。
+- **Workspace**：会话绑定的可执行环境，提供 8 个文件/shell 工具。
+- **MCP**：Model Context Protocol，工具/资源接入协议（HTTP/SSE/STDIO）。
+- **Drift**：Flutter 的 SQLite ORM + 代码生成 + 版本化迁移工具。
+- **gen_ui / intelligent_ui**：模型直接产出 UI 描述并由客户端渲染的实验性子系统（docs/genui/ 有完整设计与评测记录）。
+- **FTS**：SQLite 全文检索虚表，本项目用于跨会话消息搜索。
