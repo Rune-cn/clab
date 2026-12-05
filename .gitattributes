@@ -1,0 +1,6 @@
+# POSIX shell scripts and the checksum list they read must keep LF on every
+# checkout: tool/fetch_proot.sh loops over tool/proot_checksums.txt and sha256sum
+# fails on the trailing CR that a CRLF checkout leaves in the filename.
+*.sh text eol=lf
+tool/proot_checksums.txt text eol=lf
+ios/sandbox/overlay/** text eol=lf

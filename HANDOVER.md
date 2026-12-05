@@ -58,8 +58,9 @@
 | 039a325fe | chore(identity): set app package to app.clab and add handover doc |
 | 318ce307a | fix(uri): recognize app.clab package roots when encoding legacy sandbox paths（lib/utils/kelivo_file_uri.dart 白名单 + test/utils/kelivo_file_uri_test.dart 两条用例） |
 | 6a0dfeb71 | fix(android): point the safe-launch shortcut at the app.clab package（res/xml/shortcuts.xml:9 targetPackage） |
+| build(android) | 固定 .sh / proot_checksums.txt 为 LF（新增 .gitattributes），并在 §7.6 记录实测通过的 debug APK 构建 |
 
-均已推送到 origin/master。注：本次网络对 github.com 间歇性不可达，推送用重试才成功；若 clone/push 报 connection reset，重试即可。
+均已推送到 origin/master（构建提交为最新一条，hash 见 git log）。注：本次网络对 github.com 间歇性不可达，推送用重试才成功；若 clone/push 报 connection reset，重试即可。
 
 ### 1.3 为什么 namespace 和 Dart 包名不动
 
@@ -317,6 +318,44 @@ python3 tool/l10n/translate.py sync
 python3 tool/l10n/translate.py check
 ```
 
+### 7.6 实测通过的 Android debug APK 构建（Windows，2026-12-06）
+
+产物 `build/app/outputs/flutter-apk/app-debug.apk`：198,597,983 字节，
+SHA256 `AA258539A52540B022587255BA7551D67DE75AB4D74F3781C59A76EAE5F1EF4F`。
+`aapt2 dump badging` 实测：package name='app.clab'、versionName='1.3.8'、versionCode='91'、
+minSdk 24 / targetSdk 36 / compileSdk 36，三个 ABI：arm64-v8a、armeabi-v7a、x86_64；
+libsodium.so 与 libsqlite3.so 在每个 ABI 目录里都已落地（native assets 钩子产物）。
+application-label 仍是 Kelivo（品牌未动，见 §1.4 / §12 第 5 条）。
+
+所用工具链（没动系统默认 Flutter）：D:\dev\flutter-3.47.6（3.47.6 / Dart 3.13.5）、
+D:\dev\jdk-21.0.12.1+1（用 `flutter config --jdk-dir` 绑定，系统 Java 25 与 Gradle 8.14 不兼容）、
+D:\dev\android-sdk（构建时自动装了 NDK 28.2.13676358）。
+
+可复现命令（PowerShell）：
+
+```powershell
+$env:JAVA_HOME='D:/dev/jdk-21.0.12.1+1'
+$env:ANDROID_HOME='D:/dev/android-sdk'
+$env:GRADLE_OPTS='-Dhttp.proxyHost=127.0.0.1 -Dhttp.proxyPort=7897 -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=7897'
+$env:http_proxy='http://127.0.0.1:7897'; $env:https_proxy='http://127.0.0.1:7897'
+$env:PATH='D:/dev/android-sdk/ndk/28.2.13676358/prebuilt/windows-x86_64/bin;' + $env:PATH
+D:/dev/flutter-3.47.6/bin/flutter.bat build apk --debug
+```
+
+Windows 上必须绕过的 7 个坑（前 6 条都不改仓库，第 6 条已用 .gitattributes 固化）：
+
+1. **JVM / Gradle 不读系统代理**：本机代理是 127.0.0.1:7897（HKCU ProxyEnable=1），但 Java 只认 `-Dhttps.proxyHost`，否则 services.gradle.org / dl.google.com / repo.maven.apache.org 全部 Connect timed out（plugins.gradle.org 例外）。用 `GRADLE_OPTS` 传；不要在 GRADLE_OPTS 里写管道符，gradlew.bat 会被 cmd 拆断（exit 255）。
+2. **git 不读系统代理**：拉 sqlite3.dart 的 git 依赖要用 `GIT_CONFIG_COUNT=2` + `GIT_CONFIG_KEY_0/VALUE_0`（http.proxy、https.proxy）注入，否则 'Failed to connect to github.com port 443 after 21124 ms'，pub 退出码 69。
+3. **native assets 钩子缺 GNU make**：libsodium 走 autotools，PATH 里没有 make 时 assemble 只报 'config.status: error: Something went wrong bootstrapping makefile fragments'。把 NDK 自带的 `prebuilt/windows-x86_64/bin`（含 make.exe）加到 PATH 即可。
+4. **sqlite3 钩子要联网下载预编译 so**：它用 `HttpClient.findProxyFromEnvironment`，所以必须设 `http_proxy` / `https_proxy`，否则报 'Connection closed before full header was received'（下载 https://github.com/simolus3/sqlite3.dart/releases/download/sqlite3-3.9.1/libsqlite3.x64.android.so）。
+5. **Gradle daemon 默认 -Xmx8G 在 16 GB 机器上 OOM**（hs_err 报 'Native memory allocation (mmap) failed'）：临时把 android/gradle.properties 的 org.gradle.jvmargs 降到 `-Xmx3G -XX:MaxMetaspaceSize=1G`，并加 org.gradle.workers.max=2、kotlin.daemon.jvmargs=-Xmx1G；也可以用 `-Dorg.gradle.jvmargs=` 在命令行覆盖（优先级高于 gradle.properties）。本次构建后该文件已还原为上游值。
+6. **.sh 的 CRLF**：core.autocrlf=true 的 Windows 检出会把 tool/fetch_proot.sh 与 tool/proot_checksums.txt 变 CRLF，`while read -r hash path` 读到的文件名带 `\r`，sha256sum 报 "No such file or directory"，':app:fetchProot' 直接失败。仓库根已加 .gitattributes，固定 `*.sh`、`tool/proot_checksums.txt`、`ios/sandbox/overlay/**` 为 eol=lf；本机另设 `git config core.autocrlf false` / `core.eol lf`。
+7. **pub 缓存损坏**（本机环境问题，不是仓库问题）：C:\Users\Administrator\AppData\Local\Pub\Cache 曾被截断——hosted 包缺 pubspec.yaml、git 包缺 lib 文件，编译期表现为成片 'Error when reading ...: 系统找不到指定的文件' 与 'Type sqlite.Database not found'。抹掉 `hosted/pub.flutter-io.cn` 与 `git/sqlite3.dart-*` 后重跑 `flutter pub get` 即恢复。镜像可用端点是 `/api/archives/<name>-<ver>.tar.gz`，不是 `/api/packages/<name>/versions/<ver>.tar.gz`。
+
+构建完把 `pubspec.lock`、`lib/l10n/app_localizations_*.dart`、各平台 generated_plugin_registrant 的本地差异都回退了（都是本机 SDK 重新生成或换行造成的噪声），仓库只留真实改动。
+
+**仍然没做的验证**：`flutter test test/utils/kelivo_file_uri_test.dart`（见 §12 第 2 条）、全量 `dart analyze`、release 构建、iOS/macOS/Windows/Linux 构建。
+
 ---
 
 ## 8. CI 与发布
@@ -367,12 +406,12 @@ Fork 的注意点：fork 仓库的 Actions 默认关闭，需要在 Actions 页�
 
 ## 12. 已知问题与风险（按影响排序）
 
-1. **本机 SDK 不达标**：Flutter 3.24.5 无法 pub get / analyze / 构建，必须先装 3.47.6。本次改名的 5 个文件因此**未经编译验证**，只做了文本与结构校验。
+1. **只在 Android debug 上验证过**：系统 Flutter 仍是 3.24.5，本次另装了 D:\dev\flutter-3.47.6 才跑通构建。Android debug APK 已实测生成且包名正确（§7.6），但 release 构建、iOS/macOS/Windows/Linux 构建、全量 dart analyze 都还没跑。
 2. **文件 URI 白名单已修，待跑测试**：lib/utils/kelivo_file_uri.dart:169-173 现在同时认 com.psyche.kelivo / psyche.kelivo / app.clab；test/utils/kelivo_file_uri_test.dart 已加两条 app.clab 用例。因本机 SDK 不达标，`flutter test test/utils/kelivo_file_uri_test.dart` 尚未执行——这是本改动唯一未完成的验证环节。运行时 authority 本身不用改：WorkspaceDocumentsProvider.kt:30 与测试都用 `context.packageName + ".workspace.documents"` 动态推导。
 3. **升级路径断裂**：包名/bundle id 变化后旧安装不被覆盖，数据需靠备份迁移；iOS App Group 仍指向 group.psyche.kelivo，若换开发者账号需重新注册。
 4. **Apple 侧未注册**：app.clab.* 这些 App ID、扩展 target 的描述文件都还不存在，iOS/macOS 真机签名会失败。
 5. **Android 显示名仍是 Kelivo**（AndroidManifest.xml:42），快捷方式 targetClass 仍是 com.psyche.kelivo.SafeLaunchActivity。
-6. **构建期要联网**：Gradle 会下载 PRoot 二进制（tool/fetch_proot.sh），iOS 会拉 iSH/Alpine 依赖；离线环境会卡住。
+6. **构建期要联网，而且要走代理**：Gradle 会下载 PRoot 二进制（tool/fetch_proot.sh）、拉 Gradle 发行版与 Maven 依赖，native assets 钩子还要从 github releases 下 sqlite3 的预编译 so，iOS 会拉 iSH/Alpine。本机 JVM 与 git 都不读系统代理，必须显式注入（§7.6 坑 1/2/4），离线环境会直接卡住。
 7. **仓库跟踪了构建产物** android/build/reports/problems/problems-report.html——提交时别被它干扰，最好后续删掉并加进 .gitignore。
 8. **Fork 的 Actions 默认关闭**，需要手动启用才能看到 CI 结果。
 9. **巨型文件带来的维护成本**：lib/core/providers/settings_provider.dart 7775 行、message_builder_service.dart 108 KB、chat_actions.dart 单文件含数千行发送逻辑、mcp_provider.dart 3445 行。改这些文件前先读调用链，避免全局回归。
