@@ -58,7 +58,8 @@
 | 039a325fe | chore(identity): set app package to app.clab and add handover doc |
 | 318ce307a | fix(uri): recognize app.clab package roots when encoding legacy sandbox paths（lib/utils/kelivo_file_uri.dart 白名单 + test/utils/kelivo_file_uri_test.dart 两条用例） |
 | 6a0dfeb71 | fix(android): point the safe-launch shortcut at the app.clab package（res/xml/shortcuts.xml:9 targetPackage） |
-| build(android) | 固定 .sh / proot_checksums.txt 为 LF（新增 .gitattributes），并在 §7.6 记录实测通过的 debug APK 构建 |
+| cf2f2027f | build(android): 固定 .sh / proot_checksums.txt 为 LF（新增 .gitattributes），并在 §7.6 记录实测通过的 debug APK 构建 |
+| b1873f61d | feat(branding): Android label 与 iOS CFBundleDisplayName 改为 clab；新增 §7.7（实测通过的 release 签名包）与 §7.8（D 盘开发目录） |
 
 均已推送到 origin/master（构建提交为最新一条，hash 见 git log）。注：本次网络对 github.com 间歇性不可达，推送用重试才成功；若 clone/push 报 connection reset，重试即可。
 
