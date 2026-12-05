@@ -72,7 +72,7 @@
 | 标识 | 现值 | 位置 |
 | --- | --- | --- |
 | Android namespace / 所有 Kotlin、Java 包 | com.psyche.kelivo | android/app/src/main/kotlin/com/psyche/kelivo/**、java/com/psyche/kelivo/** |
-| Android 显示名 | Kelivo | android/app/src/main/AndroidManifest.xml:42（android:label） |
+| Android 显示名 | **clab**（2026-12-06 已改） | android/app/src/main/AndroidManifest.xml:42（android:label） |
 | MCP OAuth 回调 scheme | psyche.kelivo | AndroidManifest.xml:117；android/.../OAuthHandler.kt:23 CALLBACK_SCHEME；ios/Runner/Info.plist:46；iOS 另见 :42 psyche.kelivo.oauth-return |
 | iOS App Group | group.psyche.kelivo | ios/Runner/Info.plist:135、ios/ShareExtension/Info.plist、ios/Runner/Runner.entitlements |
 | macOS PRODUCT_NAME | kelivo | macos/Runner/Configs/AppInfo.xcconfig:8 |
@@ -304,7 +304,7 @@ flutter build linux --release        # Linux，需 GTK 开发包
 
 ### 7.4 签名与产物
 
-- Android release 签名读 android/key.properties（storeFile / storePassword / keyAlias / keyPassword，android/app/build.gradle.kts:53-76）；文件不存在则走默认签名，正式发布前必须补齐。
+- Android release 签名读 android/key.properties（storeFile / storePassword / keyAlias / keyPassword，android/app/build.gradle.kts:53-76）；文件不存在则走默认签名。本机已生成正式 keystore 并实测通过，详见 §7.7。
 - macOS 签名 + 公证：docs/macos-signing.md 与 tool/macos_sign_and_notarize.sh。
 - 注意：Windows 产物仍是 kelivo.exe、Linux 产物仍是 kelivo、macOS PRODUCT_NAME 仍是 kelivo——只有应用 ID 变成 app.clab。
 
@@ -325,7 +325,7 @@ SHA256 `AA258539A52540B022587255BA7551D67DE75AB4D74F3781C59A76EAE5F1EF4F`。
 `aapt2 dump badging` 实测：package name='app.clab'、versionName='1.3.8'、versionCode='91'、
 minSdk 24 / targetSdk 36 / compileSdk 36，三个 ABI：arm64-v8a、armeabi-v7a、x86_64；
 libsodium.so 与 libsqlite3.so 在每个 ABI 目录里都已落地（native assets 钩子产物）。
-application-label 仍是 Kelivo（品牌未动，见 §1.4 / §12 第 5 条）。
+application-label 后来改成 clab（见 §7.7；桌面端品牌仍为 kelivo，见 §1.4）。
 
 所用工具链（没动系统默认 Flutter）：D:\dev\flutter-3.47.6（3.47.6 / Dart 3.13.5）、
 D:\dev\jdk-21.0.12.1+1（用 `flutter config --jdk-dir` 绑定，系统 Java 25 与 Gradle 8.14 不兼容）、
@@ -354,7 +354,56 @@ Windows 上必须绕过的 7 个坑（前 6 条都不改仓库，第 6 条已用
 
 构建完把 `pubspec.lock`、`lib/l10n/app_localizations_*.dart`、各平台 generated_plugin_registrant 的本地差异都回退了（都是本机 SDK 重新生成或换行造成的噪声），仓库只留真实改动。
 
-**仍然没做的验证**：`flutter test test/utils/kelivo_file_uri_test.dart`（见 §12 第 2 条）、全量 `dart analyze`、release 构建、iOS/macOS/Windows/Linux 构建。
+### 7.7 实测通过的 Android release 签名包（2026-12-06）
+
+产物 `build/app/outputs/flutter-apk/app-release.apk`：129,884,568 字节，
+SHA256 `5269ED6FA7337040514E06D41F7C95C91EF07EB34A20EC1EF42B956BEF0448D6`；
+副本 `D:\dev\artifacts\clab-1.3.8-release.apk` 与 `C:\Users\Administrator\Downloads\2\clab-1.3.8-release.apk`。
+
+实测结果：
+
+- `aapt2 dump badging`：package name='app.clab'、versionName='1.3.8'、versionCode='91'、
+  minSdk 24 / targetSdk 36 / compileSdk 36，ABI arm64-v8a + armeabi-v7a + x86_64，
+  application-label 及其全部 locale 均为 `clab`。
+- `apksigner verify --print-certs`：Verifies，v2 方案通过（minSdk 24 不需要 v1），
+  signer DN `CN=clab, OU=clab, O=clab, L=Unknown, ST=Unknown, C=CN`。
+
+签名材料：
+
+- keystore `D:\dev\keys\clab-release.jks`：JKS、RSA 4096、有效期 10000 天、alias `clab`，
+  证书 SHA-256 `FD:B7:39:F8:23:F3:0E:D9:BB:8E:96:3E:3A:E0:CA:8D:5B:2D:69:D2:08:61:0D:42:33:37:0B:AA:8F:EE:57:A5`。
+- 口令只落在 `D:\dev\keys\keystore-info.txt` 与 `android/key.properties`
+  （被 android/.gitignore:12 忽略），**两者都不进仓库**。
+- keystore 一旦丢失，已发布的 app.clab 就再也无法签名升级——务必离线备份，换机器时连同 key.properties 一起带走。
+- CI 尚未接线 release 签名：.github/workflows 里没有注入 key.properties 的步骤（需要 GitHub Secrets + 写文件），
+  所以 CI 产出的仍然是默认签名的包，正式发版前必须补这一步。
+
+release 构建比 debug 多一个坑（native assets 的 sqlite3 钩子）：
+
+- 它要从 github releases 下载 `libsqlite3.<abi>.android.so`，走 Dart 的 HttpClient 时会偶发
+  `HandshakeException: Connection terminated during handshake`（Windows 动态证书 + 本机代理，dartbug.com/52266）。
+- 缓存位置是 `.dart_tool/hooks_runner/shared/sqlite3/build/download-<sha256 前 8 位>/libsqlite3.so`；
+  用 curl（curl 走代理正常，直连会在重定向到 objects.githubusercontent.com 后失败）把文件下下来，
+  校验 sha256 与 `sqlite3/lib/src/hook/asset_hashes.dart` 登记值一致后放进去，钩子就直接复用不再联网。
+  本次三个 ABI 的目录分别是 x64 = `download-ff28e78c`（hash `ff28e78c5b79…`）、
+  arm64 = `download-e684ef86`、arm = `download-f33868d9`。
+- 另一个已知崩溃：Dart VM 在剩余内存不足时报 `runtime/vm/os_thread.cc: 345: error: Could not start thread DartWorker: 22`。
+  把遗留的 dartaotruntime 进程杀掉、`gradlew --stop` 后再跑即可（本次第二次尝试就是这样失败的）。
+
+**仍然没做的验证**：`flutter test test/utils/kelivo_file_uri_test.dart`（见 §12 第 2 条）、全量 `dart analyze`、iOS/macOS/Windows/Linux 构建。
+
+### 7.8 开发目录搬到 D 盘（本机现状）
+
+- 主仓库：`D:\dev\clab`。由 `robocopy C:\Users\Administrator\Downloads\2\clab D:\dev\clab /E /XD build .dart_tool .gradle`
+  迁出（11,285 文件 / 426.8 MB）；被 /XD 排掉的少量受版本控制文件用 `git checkout -- .` 补回。C 盘那份保留为备份。
+- `PUB_CACHE` 已迁到 `D:\dev\pub-cache`（用户级环境变量，36,988 文件 / 912 MB）：
+  C 盘的 pub 缓存反复被截断成空文件，换到 D 盘后才稳定。
+- 工具链都在 D 盘：`D:\dev\flutter-3.47.6`（3.47.6 / Dart 3.13.5）、`D:\dev\jdk-21.0.12.1+1`、
+  `D:\dev\android-sdk`（含 NDK 28.2.13676358）、`D:\dev\gradle-dists\gradle-8.14-all.zip`。
+- 迁移副作用：仓库是 `core.autocrlf=false`，CRLF 检出的文本文件会被 git 视为整文件改动。
+  改完文件若看到几万行的 diff，先确认是不是换行噪声（`git diff --ignore-cr-at-eol --stat`），
+  不要把 `lib/l10n/app_localizations_*.dart`、各平台 generated_plugin_registrant、`pubspec.lock` 这类
+  本机重新生成的差异提交进去。
 
 ---
 
@@ -406,11 +455,11 @@ Fork 的注意点：fork 仓库的 Actions 默认关闭，需要在 Actions 页�
 
 ## 12. 已知问题与风险（按影响排序）
 
-1. **只在 Android debug 上验证过**：系统 Flutter 仍是 3.24.5，本次另装了 D:\dev\flutter-3.47.6 才跑通构建。Android debug APK 已实测生成且包名正确（§7.6），但 release 构建、iOS/macOS/Windows/Linux 构建、全量 dart analyze 都还没跑。
+1. **只有 Android 侧验证过**：系统 Flutter 仍是 3.24.5，本次另装了 D:\dev\flutter-3.47.6 才跑通构建。debug 与 **release 签名包**都已实测生成并通过 badging / apksigner 校验（§7.6、§7.7）；iOS/macOS/Windows/Linux 构建与全量 dart analyze 仍未跑。
 2. **文件 URI 白名单已修，待跑测试**：lib/utils/kelivo_file_uri.dart:169-173 现在同时认 com.psyche.kelivo / psyche.kelivo / app.clab；test/utils/kelivo_file_uri_test.dart 已加两条 app.clab 用例。因本机 SDK 不达标，`flutter test test/utils/kelivo_file_uri_test.dart` 尚未执行——这是本改动唯一未完成的验证环节。运行时 authority 本身不用改：WorkspaceDocumentsProvider.kt:30 与测试都用 `context.packageName + ".workspace.documents"` 动态推导。
 3. **升级路径断裂**：包名/bundle id 变化后旧安装不被覆盖，数据需靠备份迁移；iOS App Group 仍指向 group.psyche.kelivo，若换开发者账号需重新注册。
 4. **Apple 侧未注册**：app.clab.* 这些 App ID、扩展 target 的描述文件都还不存在，iOS/macOS 真机签名会失败。
-5. **Android 显示名仍是 Kelivo**（AndroidManifest.xml:42），快捷方式 targetClass 仍是 com.psyche.kelivo.SafeLaunchActivity。
+5. **显示名只改了移动端**：Android（AndroidManifest.xml:42）与 iOS（Info.plist CFBundleDisplayName）已是 clab；macOS PRODUCT_NAME、Windows/Linux 二进制名、web/manifest.json 仍是 kelivo —— 因为 CI 与 tool/macos_sign_and_notarize.sh 硬编码了 kelivo.app 路径，改名要连带改 workflow。
 6. **构建期要联网，而且要走代理**：Gradle 会下载 PRoot 二进制（tool/fetch_proot.sh）、拉 Gradle 发行版与 Maven 依赖，native assets 钩子还要从 github releases 下 sqlite3 的预编译 so，iOS 会拉 iSH/Alpine。本机 JVM 与 git 都不读系统代理，必须显式注入（§7.6 坑 1/2/4），离线环境会直接卡住。
 7. **仓库跟踪了构建产物** android/build/reports/problems/problems-report.html——提交时别被它干扰，最好后续删掉并加进 .gitignore。
 8. **Fork 的 Actions 默认关闭**，需要手动启用才能看到 CI 结果。
@@ -438,10 +487,11 @@ flutter test
 ### 13.2 打通并验证改名
 
 1. [已改] lib/utils/kelivo_file_uri.dart 的 _knownBundleIds 已加入 app.clab；升级 Flutter 后执行 `flutter test test/utils/kelivo_file_uri_test.dart` 完成验证。
-2. Android：flutter build apk --debug 后用 aapt dump badging 确认 package=app.clab、authorities=app.clab.workspace.documents。
+2. Android：[已完成] debug 与 release 均已构建，`aapt2 dump badging` 确认 package=app.clab、application-label=clab；release 用 D:\dev\keys\clab-release.jks 签名并通过 apksigner verify（§7.6、§7.7）。
 3. iOS/macOS：在开发者后台创建 app.clab、app.clab.ShareExtension、app.clab.GenerationActivityExtension、app.clab.RunnerTests，复用 App Group group.psyche.kelivo，再 flutter build ipa / flutter build macos。
 4. macOS 公证按 docs/macos-signing.md。
-5. 在 GitHub 仓库 Settings → Actions 启用 workflows。
+5. [已完成] GitHub 仓库 Actions 已启用（enabled=true / allowed_actions=all）。
+6. CI 的 release 签名还没接线：要给 build-stable-47.yml 之类加 GitHub Secrets（keystore base64 + 四个口令）与写 key.properties 的步骤，否则 CI 产物是默认签名。
 
 ### 13.3 可选：把 Dart 包名也改成 clab
 
