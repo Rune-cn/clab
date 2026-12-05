@@ -73,7 +73,7 @@
 1. **Android 文件提供器 authority 自动变化**：AndroidManifest.xml:140 是 ${applicationId}.workspace.documents，现在是 app.clab.workspace.documents。而 lib/utils/kelivo_file_uri.dart:169-173 的白名单原本只认 com.psyche.kelivo / psyche.kelivo，**已补入 app.clab**（并为 `data/user/0/app.clab/files/` 与 `Android/data/app.clab/files/` 两种路径在 test/utils/kelivo_file_uri_test.dart 中加了用例），否则沙箱路径 → content URI 的转换会静默失败（见 §12 风险 2）。
 2. **已装用户不会升级，而是并存**：applicationId / bundle id 变了，系统视为另一个应用，旧 Kelivo 的数据目录不会继承。要延续数据只能走应用内备份导入（备份/恢复模块已支持，见 §5.6）。
 3. **Apple 侧需要重新注册**：app.clab 及 app.clab.ShareExtension / app.clab.GenerationActivityExtension / app.clab.RunnerTests 需要在开发者后台创建 App ID 并匹配描述文件；App Group 仍是 group.psyche.kelivo，可直接复用。
-4. **Android 快捷方式仍指向旧类名**：res/xml/shortcuts.xml:10 的 targetClass="com.psyche.kelivo.SafeLaunchActivity"——类本身还在，可正常工作；只有把 Kotlin 包一起改名时才需要同步。
+4. **Android 静态快捷方式的包名已改**：res/xml/shortcuts.xml:9 的 android:targetPackage 必须等于已安装包名，已由 com.psyche.kelivo 改为 **app.clab**（否则启动器解析不到目标，快捷方式失效）；:10 的 targetClass 仍是 com.psyche.kelivo.SafeLaunchActivity，因为 namespace 没改。若将来把 Kotlin 包名也改成 app.clab，这两行要一起动。
 
 ---
 
