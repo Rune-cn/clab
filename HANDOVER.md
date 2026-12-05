@@ -33,7 +33,9 @@
 ### 1.1 仓库层
 
 - 用 `gh repo fork Chevey339/kelivo --fork-name clab` 在 Rune-cn 账号下创建 **clab**，默认分支 master，完整副本（5794 个被跟踪文件）。
-- 本地克隆于 C:\Users\Administrator\Downloads\2\clab；origin = https://github.com/Rune-cn/clab.git；尚未添加 upstream remote。
+- 本地克隆于 C:\Users\Administrator\Downloads\2\clab；origin = https://github.com/Rune-cn/clab.git；已加 upstream remote（https://github.com/Chevey339/kelivo.git）但未 fetch。
+- Fork 的 Actions 已处于启用状态（GET repos/Rune-cn/clab/actions/permissions 返回 enabled=true、allowed_actions=all），无需再手动打开。
+- 仓库描述已改为：clab - a Flutter cross-platform LLM chat client (fork of Chevey339/kelivo). App package: app.clab
 
 ### 1.2 应用标识层（包名 app.clab）
 
@@ -48,6 +50,16 @@
 | macos/Runner/Configs/RestoreHarness.xcconfig | :5 | app.clab.restoreharness |
 
 校验：两个 Info.plist 仍为合法 plist；iOS pbxproj 花括号 260/260 平衡；git diff --stat 只有上述 5 个文件。
+
+### 1.2.1 本次 fork 的提交
+
+| 提交 | 内容 |
+| --- | --- |
+| 039a325fe | chore(identity): set app package to app.clab and add handover doc |
+| 318ce307a | fix(uri): recognize app.clab package roots when encoding legacy sandbox paths（lib/utils/kelivo_file_uri.dart 白名单 + test/utils/kelivo_file_uri_test.dart 两条用例） |
+| 6a0dfeb71 | fix(android): point the safe-launch shortcut at the app.clab package（res/xml/shortcuts.xml:9 targetPackage） |
+
+均已推送到 origin/master。注：本次网络对 github.com 间歇性不可达，推送用重试才成功；若 clone/push 报 connection reset，重试即可。
 
 ### 1.3 为什么 namespace 和 Dart 包名不动
 
