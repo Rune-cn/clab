@@ -864,8 +864,7 @@ Node 宿主与 subagent 工具之后（19398e493，本节提交）：`build/app/
 - 口令只落在 `D:\dev\keys\keystore-info.txt` 与 `android/key.properties`
   （被 android/.gitignore:12 忽略），**两者都不进仓库**。
 - keystore 一旦丢失，已发布的 app.clab 就再也无法签名升级——务必离线备份，换机器时连同 key.properties 一起带走。
-- CI 尚未接线 release 签名：.github/workflows 里没有注入 key.properties 的步骤（需要 GitHub Secrets + 写文件），
-  所以 CI 产出的仍然是默认签名的包，正式发版前必须补这一步。
+- CI 已经接线 release 签名（2026-12-06）：仓库 secrets `SIGN_KEYSTORE_BASE64` / `KEYSTORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD` 由 workflow 还原成 key.properties 再签名，CI 产物的 apksigner 证书 SHA-256 与本地 `D:\dev\keys\clab-release.jks` 完全一致（`fdb739f8…57a5`），见 §7.7。
 
 release 构建比 debug 多一个坑（native assets 的 sqlite3 钩子）：
 
@@ -886,6 +885,8 @@ DSH 式插件包接上 Node 运行时（be6b23c0a）之后改由 GitHub Actions 
 本地构建在这一轮被 JVM 内存挤死三次（`android/hs_err_pid*.log` 头部 `There is insufficient memory for the Java Runtime Environment to continue.`，机器 16 GB、提交上限只剩约 3 GB），所以改走 CI。改之前四个 workflow 的 `flutter build apk --release --split-per-abi` 与本仓库的 `ndk.abiFilters = arm64-v8a` 冲突，CI 直接报 `Conflicting configuration : 'arm64-v8a' in ndk abiFilters cannot be present when splits abi filters are set : armeabi-v7a,x86_64,arm64-v8a`；四个 workflow 已统一改为 `--target-platform android-arm64`、重命名改成单个 `app-release.apk`、上传只保留 `Android-arm64-v8a`（产物名带版本与短 sha）。CI 签名依赖仓库 secrets `SIGN_KEYSTORE_BASE64` / `KEYSTORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD`（密钥即 `D:\dev\keys\clab-release.jks`，别名 clab），未配置时 workflow 会跳过签名步骤产出未签名包。
 
 JS 插件宿主接上提示词与插槽之后（82e429e06 已构建为 run 47647073009，最终交付取 94c903da4 的 run 47648356480）：`Kelivo_android_1.3.8+91_94c903da4_arm64-v8a.apk` 49,775,483 字节，SHA256 `6F0CB2E5341E60062771AB8B506CACD1D69008D57234F48F8565E5ED1C2E5D7E`（2026-12-06 20:29 落盘），副本 `D:\dev\artifacts\clab-1.3.8-release-arm64-ci.apk` 与 `C:\Users\Administrator\Downloads\2\clab-1.3.8-release.apk`（上一版 `48CC8F38…` 被这版取代）。核对：aapt2 仍是 `package: name='app.clab' versionCode='91' versionName='1.3.8'`、minSdk 24 / targetSdk 36 / compileSdk 36、`application-label:'clab'`、`native-code: 'arm64-v8a'`；apksigner 证书 SHA-256 仍是 `fdb739f8…57a5`。包内 `assets/flutter_assets/assets/plugin_host/host.mjs` 19,141 字节、`package.json` 308 字节，即带 `prompt_contributions` / `slots_list` 与 ctx.effect 生命周期的 0.2.0 宿主；`assets/app_icon.svg` 58,872 字节（§1.11 的重描版）。
+插件收尾（宿主状态卡 / 插槽缓存失效 / 作者指南 docs/plugins.md，commit `3b433fdfa`）之后 CI 再打一版（run 47651682357，HEAD `3b433fdfa`）：`Kelivo_android_1.3.8+91_3b433fdfa_arm64-v8a.apk` 49,780,711 字节，SHA256 `2A7FE01A058354C02A05CC7304FE421D865669EF619C6E7A94E45F501DC3C64C`，副本 `D:\dev\artifacts\clab-1.3.8-release-arm64-ci.apk` 与 `C:\Users\Administrator\Downloads\2\clab-1.3.8-release.apk`（取代上一版 `6F0CB2E5…`）。核对：aapt2 仍是 `package: name='app.clab' versionCode='91' versionName='1.3.8'`、minSdk 24 / targetSdk 36、`application-label:'clab'`、`native-code: 'arm64-v8a'`；apksigner 证书 SHA-256 仍是 `fdb739f8…57a5`。包内 `assets/flutter_assets/assets/plugin_host/host.mjs` 19,141 字节、`package.json` 308 字节、`assets/app_icon.svg` 58,872 字节，均与上一版一致；把 `lib/arm64-v8a/libapp.so` 按 Latin1 读出来能命中本轮新增的 `JS plugins need the Node runtime`、`@clab/node-host is turned off`、`pluginsHostRuntimeBody` 三个字符串，即 §1.17 的宿主状态卡确实进了包。
+
 ### 7.8 开发目录搬到 D 盘（本机现状）
 
 - 主仓库：`D:\dev\clab`。由 `robocopy C:\Users\Administrator\Downloads\2\clab D:\dev\clab /E /XD build .dart_tool .gradle`
@@ -987,7 +988,7 @@ flutter test
 3. iOS/macOS：在开发者后台创建 app.clab、app.clab.ShareExtension、app.clab.GenerationActivityExtension、app.clab.RunnerTests，复用 App Group group.psyche.kelivo，再 flutter build ipa / flutter build macos。
 4. macOS 公证按 docs/macos-signing.md。
 5. [已完成] GitHub 仓库 Actions 已启用（enabled=true / allowed_actions=all）。
-6. CI 的 release 签名还没接线：要给 build-stable-47.yml 之类加 GitHub Secrets（keystore base64 + 四个口令）与写 key.properties 的步骤，否则 CI 产物是默认签名。
+6. [已完成] CI 的 release 签名已接线：build-stable-47.yml 等四个 workflow 用 GitHub Secrets（SIGN_KEYSTORE_BASE64 + 四个口令）还原 keystore 并写 key.properties，CI 产物的签名证书 SHA-256 与本地 `D:\dev\keys\clab-release.jks` 一致（§7.7）。
 
 ### 13.3 可选：把 Dart 包名也改成 clab
 
