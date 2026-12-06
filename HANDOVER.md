@@ -811,6 +811,10 @@ release 构建比 debug 多一个坑（native assets 的 sqlite3 钩子）：
 
 **仍然没做的验证**：`flutter test test/utils/kelivo_file_uri_test.dart`（见 §12 第 2 条）、全量 `dart analyze`、iOS/macOS/Windows/Linux 构建。
 
+DSH 式插件包接上 Node 运行时（be6b23c0a）之后改由 GitHub Actions 构建（`.github/workflows/build-stable-47.yml`，commit `b90aef96b`）：`Kelivo_android_1.3.8+91_arm64-v8a.apk` 49,771,219 字节，SHA256 `48CC8F387A7CFD61E87B0E17DF351EFAC6559C50782A50976C813698BB9CB237`（2026-12-06 19:29），副本 `D:\dev\artifacts\clab-1.3.8-release-arm64-ci.apk` 与 `C:\Users\Administrator\Downloads\2\clab-1.3.8-release.apk`。核对：aapt2 `package: name='app.clab' versionCode='91' versionName='1.3.8'`、minSdk 24 / targetSdk 36、`application-label:'clab'`、`native-code: 'arm64-v8a'`（只有这一个 ABI）；apksigner 证书 SHA-256 仍为 `fdb739f823f30ed9bb8e963e3ae0ca8d5b2d69d208610d4233370baa8fee57a5`。
+
+本地构建在这一轮被 JVM 内存挤死三次（`android/hs_err_pid*.log` 头部 `There is insufficient memory for the Java Runtime Environment to continue.`，机器 16 GB、提交上限只剩约 3 GB），所以改走 CI。改之前四个 workflow 的 `flutter build apk --release --split-per-abi` 与本仓库的 `ndk.abiFilters = arm64-v8a` 冲突，CI 直接报 `Conflicting configuration : 'arm64-v8a' in ndk abiFilters cannot be present when splits abi filters are set : armeabi-v7a,x86_64,arm64-v8a`；四个 workflow 已统一改为 `--target-platform android-arm64`、重命名改成单个 `app-release.apk`、上传只保留 `Android-arm64-v8a`（产物名带版本与短 sha）。CI 签名依赖仓库 secrets `SIGN_KEYSTORE_BASE64` / `KEYSTORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD`（密钥即 `D:\dev\keys\clab-release.jks`，别名 clab），未配置时 workflow 会跳过签名步骤产出未签名包。
+
 ### 7.8 开发目录搬到 D 盘（本机现状）
 
 - 主仓库：`D:\dev\clab`。由 `robocopy C:\Users\Administrator\Downloads\2\clab D:\dev\clab /E /XD build .dart_tool .gradle`
