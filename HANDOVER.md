@@ -63,6 +63,8 @@
 | 04e4beab2 | feat(fork): 删除供应商赞助卡、赞助页、官网、QQ 群、Discord 入口，所有 GitHub 链接指向本仓库；更新检查改读 api.github.com 的 releases/latest（见 §1.6） |
 | c3506a056 | docs(handover): 记录去品牌化与 fork 更新检查（§1.6、§12 风险 13） |
 | 34bbefbc1 | feat(fork): 删除设置页「使用文档」行（settings_page.dart 里唯一还指向 kelivo.psycheas.top 的入口），同时移除随之未使用的 url_launcher import |
+| 3e80d077a | feat(branding): 通知标题、后台卡片、窗口/托盘标题、关于页、电话控制服务名与本地化任务标题全部显示 clab（见 §1.7） |
+| 803fbc462 | docs(readme): README 与 README_ZH_CN 重写为本分支说明，删除赞助/社群/商店内容 |
 
 均已推送到 origin/master（构建提交为最新一条，hash 见 git log）。注：本次网络对 github.com 间歇性不可达，推送用重试才成功；若 clone/push 报 connection reset，重试即可。
 
@@ -122,6 +124,39 @@
 保留但已无引用：lib/l10n/*.arb 里的 settingsPageSponsor、sponsorPage*、aboutPageWebsite、aboutPageJoinQQGroup、aboutPageJoinDiscord、providerSponsor* 仍在。重新生成 6 种语言是纯噪声，且 tool/l10n sync 可能把它们加回来，所以按"删调用、留文案"处理；真要清理时连 ARB 一起删再跑 sync。
 
 验证：`dart analyze --fatal-infos lib test` 无问题；`flutter test test/core/services/update test/features/update test/features/settings/search/settings_search_index_test.dart test/features/settings/pages/tool_schema_settings_entry_test.dart` → 60 通过 / 2 跳过；`flutter test test/utils/kelivo_file_uri_test.dart` → 25 通过（§12 风险 2 的验证环节就此关闭）。
+
+---
+
+### 1.7 显示名统一为 clab，README 重写为本分支说明
+
+用户反馈「后台卡片显示应用原名」。根因不是启动器标签（§1.4 早已是 clab），而是多处硬编码兜底字符串。改动清单：
+
+| 位置 | 改动 |
+| --- | --- |
+| lib/core/services/scheduled_task_notifications.dart:51 | 隐私模式通知标题由字面量 `Kelivo` 改为 `clab`；这是后台卡片显示旧名的直接来源 |
+| lib/core/services/mobile_background.dart | `'app'` 字段、两处 `backgroundTaskTitle` 兜底、`stale` 文案、`task['title']` 兜底改为 clab |
+| android/app/src/main/kotlin/com/psyche/kelivo/background/BackgroundRuntime.kt:269 | 通知标题兜底改用新增的 `appLabel`（`context.applicationInfo.loadLabel(...)`）动态读取；:46 companion 里没有 context，仍硬写 "clab" |
+| lib/features/home/controllers/chat_actions.dart:423、lib/features/settings/pages/about_page.dart:453 | 兜底字符串改 clab |
+| lib/main.dart（6 处窗口标题）、lib/desktop/desktop_tray_controller.dart:124（托盘 tooltip）、lib/shared/widgets/windows_data_directory_startup.dart:73 | 改 clab |
+| android/app/src/main/res/values*/phone_control.xml（values、-ko、-ru、-tr、-zh-rCN、-zh-rTW 共 6 个） | `phone_control_service_label` 的 Kelivo 改 clab |
+| 7 个 lib/l10n/app_*.arb | `backgroundTaskTitle` 与 `aboutPageAppName` 改 clab，随后 `flutter gen-l10n` 重生成 lib/l10n/app_localizations*.dart |
+
+本地化工具现状（本机，与本次改动无关）：`python tool/l10n/translate.py check` 仍返回 1，且对未改动的键（`--keys backgroundStale`）同样失败，原因是 validate.dart 子进程按 3.5 语言版本编译 flutter_tools，报 `The specified language version is too high. The highest supported language version is 3.5.`。因此 ARB 手工改完后，用一次性脚本按 translate.py:110 的指纹定义 `sha256(json.dumps([en[key], zh[key], en['@'+key], locale, GLOSSARY[locale], PROMPT_VERSION]))` 重算并写回 tool/l10n/state/{ko,ru,tr,zh_Hant}.json，保证 state 与源一致；脚本用完已删。若要在本机跑通 check，先 `flutter pub get --directory tool/l10n`（不能加 --enforce-lockfile，锁文件与 3.47.6 不匹配），跑完 `git checkout -- tool/l10n/pubspec.lock` 还原。
+
+README（README.md、README_ZH_CN.md，各 212 行）：标题与图标改 clab，副标题注明是 Kelivo 的分支；删除赞助整段（sta1n、10dian、Sean AI、随想、Mumu、MaruCode、砂糖酒馆、微信）、Star History、Discord/QQ 徽章与入口、trendshift 徽章、官网与使用手册链接、App Store/TestFlight 下载；新增「本分支的改动」表格（包名、显示名、去赞助、链接、更新检查、签名）；下载章节只保留本仓库 Releases 的 Android APK，其余平台写从源码构建；产品自述句里的 Kelivo 改成 clab，归属处（副标题、致谢、License）保留 Kelivo。README 里的 Kelivo 作为内置搜索服务名（`searchServiceNameKelivo`）保留 —— 那是服务名而不是品牌。
+
+行尾纪律（本仓库踩过三次）：core.autocrlf=false 且 blob 为 LF，任何编辑器把文件写成 CRLF 后 `git diff` 会变成整文件重写。提交前对每个改动文件检查并写回 LF：
+
+```powershell
+$utf8 = New-Object System.Text.UTF8Encoding($false)
+$p = 'D:/dev/clab/lib/main.dart'
+$t = [System.IO.File]::ReadAllText($p)
+[System.IO.File]::WriteAllText($p, $t.Replace("`r`n", "`n"), $utf8)
+```
+
+验证：`dart analyze --fatal-infos lib test` → No issues found!；`flutter test test/core/services/scheduled_task_notifications_test.dart test/core/services/mobile_background_test.dart` → 21 通过。在无 Visual Studio 的 Windows 上跑测试，需临时在 hook/build.dart 的 `if (!input.config.buildCodeAssets) return;` 之后插一句 `return;`（否则 native_toolchain_c 找 vswhere 失败），跑完 `git checkout -- hook/build.dart`。
+
+提交：3e80d077a（代码与文案）、803fbc462（README 两个文件）。
 
 ---
 
