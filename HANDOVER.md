@@ -525,6 +525,11 @@ DSH 插件本体是 cordis 包（JS），Android 上没有 Node 就永远跑不�
 - 宿主没安装或 `@clab/node-host` 停用时整条链路静默为空，界面上没有提示。
 - 每个挂载点的一次构建最多触发一次 MCP 往返；同一会话内不会主动刷新插槽内容。
 
+#### 1.16.6 脚手架模板（94c903da4）
+
+- `plugin_scaffold` 生成的 `index.js` 以前只导出 `apply` 和一棵普通函数对象，从不接触 ctx；现在改成演示真实宿主 API：`ctx.prompt.append`（常驻片段）、`ctx.prompt.register((request) => …)`（按 request.userText 求值）、`ctx.slot.register('conversation.composer.dock', {text, order})`、`ctx.tool('echo', {description, properties}, async (args) => …)`（读取 `config.greeting`）、以及 `ctx.effect(() => {})` 的清理钩子。
+- 脚手架 README 的包结构里 `index.js` 一行改为「the @clab/node-host entry (prompt fragments, slot rows, tools)」，并新增第 3 步：先在工作区 - 环境里装 Node 运行时，再在 MCP 里启用 `@clab/node-host`，index.js 才会真正执行。
+- 只有 `with_tool: true` 的包才会带 index.js（Lua 入口 main.lua 仍由应用内 Lua 运行时执行）；`clab_plugin_dev_server_test.dart` 10 条全部通过。
 ## 2. 产品能力（读懂这个仓库的前提）
 
 ### 2.1 模型与供应商
@@ -851,6 +856,7 @@ DSH 式插件包接上 Node 运行时（be6b23c0a）之后改由 GitHub Actions 
 
 本地构建在这一轮被 JVM 内存挤死三次（`android/hs_err_pid*.log` 头部 `There is insufficient memory for the Java Runtime Environment to continue.`，机器 16 GB、提交上限只剩约 3 GB），所以改走 CI。改之前四个 workflow 的 `flutter build apk --release --split-per-abi` 与本仓库的 `ndk.abiFilters = arm64-v8a` 冲突，CI 直接报 `Conflicting configuration : 'arm64-v8a' in ndk abiFilters cannot be present when splits abi filters are set : armeabi-v7a,x86_64,arm64-v8a`；四个 workflow 已统一改为 `--target-platform android-arm64`、重命名改成单个 `app-release.apk`、上传只保留 `Android-arm64-v8a`（产物名带版本与短 sha）。CI 签名依赖仓库 secrets `SIGN_KEYSTORE_BASE64` / `KEYSTORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD`（密钥即 `D:\dev\keys\clab-release.jks`，别名 clab），未配置时 workflow 会跳过签名步骤产出未签名包。
 
+JS 插件宿主接上提示词与插槽之后（82e429e06 已构建为 run 47647073009，最终交付取 94c903da4 的 run 47648356480）：`Kelivo_android_1.3.8+91_94c903da4_arm64-v8a.apk` 49,775,483 字节，SHA256 `6F0CB2E5341E60062771AB8B506CACD1D69008D57234F48F8565E5ED1C2E5D7E`（2026-12-06 20:29 落盘），副本 `D:\dev\artifacts\clab-1.3.8-release-arm64-ci.apk` 与 `C:\Users\Administrator\Downloads\2\clab-1.3.8-release.apk`（上一版 `48CC8F38…` 被这版取代）。核对：aapt2 仍是 `package: name='app.clab' versionCode='91' versionName='1.3.8'`、minSdk 24 / targetSdk 36 / compileSdk 36、`application-label:'clab'`、`native-code: 'arm64-v8a'`；apksigner 证书 SHA-256 仍是 `fdb739f8…57a5`。包内 `assets/flutter_assets/assets/plugin_host/host.mjs` 19,141 字节、`package.json` 308 字节，即带 `prompt_contributions` / `slots_list` 与 ctx.effect 生命周期的 0.2.0 宿主；`assets/app_icon.svg` 58,872 字节（§1.11 的重描版）。
 ### 7.8 开发目录搬到 D 盘（本机现状）
 
 - 主仓库：`D:\dev\clab`。由 `robocopy C:\Users\Administrator\Downloads\2\clab D:\dev\clab /E /XD build .dart_tool .gradle`
