@@ -65,6 +65,7 @@
 | 34bbefbc1 | feat(fork): 删除设置页「使用文档」行（settings_page.dart 里唯一还指向 kelivo.psycheas.top 的入口），同时移除随之未使用的 url_launcher import |
 | 3e80d077a | feat(branding): 通知标题、后台卡片、窗口/托盘标题、关于页、电话控制服务名与本地化任务标题全部显示 clab（见 §1.7） |
 | 803fbc462 | docs(readme): README 与 README_ZH_CN 重写为本分支说明，删除赞助/社群/商店内容 |
+| 744f87571 | chore(providers): 删除 8 家内置广告/赞助供应商（含默认 baseUrl、余额特判、试用 key、品牌图标与营销卡片），见 §1.8 |
 
 均已推送到 origin/master（构建提交为最新一条，hash 见 git log）。注：本次网络对 github.com 间歇性不可达，推送用重试才成功；若 clone/push 报 connection reset，重试即可。
 
@@ -157,6 +158,27 @@ $t = [System.IO.File]::ReadAllText($p)
 验证：`dart analyze --fatal-infos lib test` → No issues found!；`flutter test test/core/services/scheduled_task_notifications_test.dart test/core/services/mobile_background_test.dart` → 21 通过。在无 Visual Studio 的 Windows 上跑测试，需临时在 hook/build.dart 的 `if (!input.config.buildCodeAssets) return;` 之后插一句 `return;`（否则 native_toolchain_c 找 vswhere 失败），跑完 `git checkout -- hook/build.dart`。
 
 提交：3e80d077a（代码与文案）、803fbc462（README 两个文件）。
+
+---
+
+### 1.8 去掉内置的广告/赞助供应商（2026-12-06，744f87571）
+
+用户反馈「广告提供商没去掉」。赞助卡片与赞助页在 04e4beab2 已删，但**供应商预设本身**还是内置的：8 家联盟/赞助中转站被写死在供应商列表、默认 baseUrl、余额启发式和设置迁移里。本次删除清单：
+
+| 移除项 | 位置 |
+| --- | --- |
+| 8 个内置供应商 key（STA1N API、10dian-API、Sean AI、随想AI中转站、Mumu API、芯云、MaruCode、砂糖酒馆） | lib/core/providers/settings_provider.dart:123 `_builtInProviderKeysInOrder`；lib/features/provider/pages/providers_page.dart `_providers()`；lib/desktop/setting/providers_pane.dart `base()` |
+| 默认 baseUrl 分支 | settings_provider.dart `ProviderConfig._defaultBase`：sta1n.ai、api.10dianai.com、speed.toter.me、api.mutoken.top、xinyuntoken.com、sui-xiang.com、api.muteki.site、ai.ota1245.top |
+| 余额与响应式 API 特判 | 同文件 `balanceEnabled: lowerKey == 'marucode'`、`useResponseApi: lowerKey == 'marucode'`、`_defaultBalanceApiPath('marucode') = '/usage'`、`_defaultBalanceResultPath('marucode') = 'remaining'` |
+| Sean AI 首启自动建配置 + 4 个试用模型 + 入梦 Flash 的 modelOverrides + `defaultEnabled('sean ai')` | settings_provider.dart |
+| Sean AI 的 XOR 掩码试用 key（`_seanTrialPayload`）与 `speed.toter.me` 分支 | lib/core/services/api_key_manager.dart |
+| 迁移顺序特判（Sean AI/Mumu API/芯云 插到指定 key 前后） | settings_provider.dart:2939 附近，改为 `nextOrder.add(k)` |
+| 随想AI中转站、MaruCode 的营销卡片（文案 + 官网链接，MaruCode 链接带 `aff=kelivo&promo=kelivo`） | lib/features/provider/pages/provider_detail_page.dart、lib/desktop/setting/providers_pane.dart |
+| 6 个品牌图标（sta1n、10dian、sean-ai、mumu-api、xinyun、marucode）与 `BrandAssets` 映射、可选图标项 | assets/icons/*.png、lib/utils/brand_assets.dart |
+
+保留：KelivoIN（上游自带的中转，不是赞助商）、Tensdaq 与 SiliconFlow 的普通官网说明块。测试里把这几家当夹具的地方改成中性 provider（`BalanceDefaults` / `Disabled Relay`）。
+
+验证：`dart analyze --fatal-infos lib test` 无问题；`flutter test` 五个受影响文件 59 通过；`grep 'sui-xiang|muteki|sta1n|10dianai|mutoken|xinyuntoken|ota1245|toter.me|邀请码|aff=kelivo' lib` 零命中。ARB 里 `providerSponsor*` 死字符串按 §1.6 末尾的既有决定仍未清理。
 
 ---
 
@@ -433,6 +455,10 @@ SHA256 `5269ED6FA7337040514E06D41F7C95C91EF07EB34A20EC1EF42B956BEF0448D6`；
 显示名统一为 clab 后（3e80d077a）再次打包：129,853,528 字节，SHA256 `BC8F920DFE2E06488A1985CB4198E1836AAC723D23F9A9BB8DB2D51C2ECD78EA`，副本为 `clab-1.3.8-release-debrand-clabname.apk`（D:\dev\artifacts）以及 `C:\Users\Administrator\Downloads\2\clab-1.3.8-release.apk`；aapt2 的 application-label 与 apksigner 的签名信息同下。
 
 去品牌化后（34bbefbc1）重新打包：129,852,360 字节，SHA256 `C9C7A17920BE50EFAE070C0979388E7E684CE19707E0005B94CE19920513D2DA`，副本为 `clab-1.3.8-release-debrand.apk`（同目录）。AOT 快照里 `discord.gg`、`Chevey339/kelivo` 已为 0 命中；`psycheas.top` 仍有 6 处来自功能接口而非页面入口：`lib/shared/widgets/update_required_screen.dart:17`（强更页的转换工具）、`lib/core/services/backup/import_toolbox.dart:10`（工具箱导入）、`lib/core/services/search/providers/kelivo_search_service.dart:67`（搜索后端）、`lib/core/services/api_key_manager.dart:112` 与 `lib/core/providers/settings_provider.dart:8118`（中转 API 兜底）。
+
+去广告供应商后（744f87571）重新打包：129,688,814 字节，SHA256 `2E994D262062D1AA40082302A04F47D215A4C7E340C58F710639635CD83F1FD2`，副本为 `clab-1.3.8-release-noads.apk`（D:\dev\artifacts）与 `C:\Users\Administrator\Downloads\2\clab-1.3.8-release.apk`。核对结果：aapt2 `package: name='app.clab' versionCode='91' versionName='1.3.8'`、`application-label:'clab'`、`native-code: 'arm64-v8a' 'armeabi-v7a' 'x86_64'`；apksigner 证书 SHA-256 仍为 `fdb739f8…57a5`；APK 内 `assets/icons/{sta1n,marucode,10dian,sean-ai,mumu-api,xinyun}` 命中 0 条。
+
+这次重打暴露了本机缺 GNU make：libsodium 的安卓钩子一旦需要重编（改过 pub-cache 里 sodium 的 hook/build.dart 就会让 `.dart_tool/hooks_runner` 缓存失效），configure 就报 `./configure: line 3292: make: command not found` → `config.status: error: Something went wrong bootstrapping makefile fragments`，随后是误导性的 `clang: error: argument to '-V' is missing` 与 `./conftest: cannot execute binary file`。已用 `winget install ezwinports.make` 装 GNU Make 4.4.1（`C:\Users\Administrator\AppData\Local\Microsoft\WinGet\Links\make.exe`，该目录本就在 PATH 里），之后构建通过。另注意：把 sodium 的 hook/build.dart 恢复成原包字节（1666 字节，sha256 `61AF1B97…C6B828`，可用 `https://pub.flutter-io.cn/api/archives/sodium-4.1.0%2B1.tar.gz` 比对）并不能让旧缓存复用，仍会重跑 configure——所以要么保持 make 可用，要么别动 pub-cache 里的钩子。
 
 实测结果：
 
