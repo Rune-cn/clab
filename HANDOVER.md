@@ -1056,6 +1056,10 @@ git merge upstream/master        # 或 git rebase upstream/master
 | tool/l10n/translate.py | 本地化同步/校验 |
 | AGENTS.md / CLAUDE.md | 开发与提交规范（CLAUDE.md 只有 @AGENTS.md） |
 | docs/ | 流式、MCP OAuth、Provider OAuth、macOS 签名、工作区 Web App、浏览器、genui 设计稿 |
+| docs/plugins.md | 插件作者指南（包结构、两套运行时、权限、分发与错误码） |
+| lib/core/plugins/* | Lua 运行时、包编解码、请求执行器、插槽、内置插件、registry |
+| lib/core/services/node/* | Node 运行时安装、插件落库同步、宿主桥（PluginHostBridge） |
+| lib/features/plugins/widgets/plugin_host_status_card.dart | 「JS 插件为什么没跑起来」的状态提示条 |
 | test_goldens/README.md | golden 测试说明 |
 
 ---
