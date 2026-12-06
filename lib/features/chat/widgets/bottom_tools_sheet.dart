@@ -8,6 +8,7 @@ import '../../../core/models/assistant.dart';
 import '../../../core/models/skills_binding.dart';
 import '../../../core/providers/assistant_provider.dart';
 import '../../../core/providers/instruction_injection_provider.dart';
+import '../../../core/providers/plugin_provider.dart';
 import '../../../core/services/chat/chat_service.dart';
 import '../../../core/services/haptics.dart';
 import '../../../core/services/skills/skills_service.dart';
@@ -17,8 +18,10 @@ import '../../../core/providers/world_book_provider.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/ios_tactile.dart';
 import '../../home/widgets/instruction_injection_sheet.dart';
+import 'plugin_selection_sheet.dart';
 import '../../home/widgets/world_book_sheet.dart';
 import '../../instruction_injection/pages/instruction_injection_page.dart';
+import '../../plugins/pages/plugins_page.dart';
 import '../../world_book/pages/world_book_page.dart';
 import '../../model/widgets/ocr_prompt_sheet.dart';
 import '../../workspace/pages/skills_page.dart';
@@ -298,6 +301,7 @@ class _LearningAndClearSectionState extends State<_LearningAndClearSection> {
     final settings = context.watch<SettingsProvider>();
     final worldBookProvider = context.watch<WorldBookProvider>();
     final injections = context.watch<InstructionInjectionProvider>();
+    final plugins = context.watch<PluginProvider>();
     final skills = context.watch<SkillsService>();
     final chat = context.watch<ChatService>();
     final assistant = _assistant(listen: true);
@@ -321,6 +325,9 @@ class _LearningAndClearSectionState extends State<_LearningAndClearSection> {
     final activeInstructionIds = activeIds(PromptSelectionKind.instruction);
     final enabledInstructionCount = injections.items
         .where((item) => activeInstructionIds.contains(item.id))
+        .length;
+    final enabledPluginCount = plugins
+        .activesFor(widget.assistantId)
         .length;
     final skillBinding = SkillsBinding.fromExtras(
       scopeId == null
@@ -395,6 +402,29 @@ class _LearningAndClearSectionState extends State<_LearningAndClearSection> {
             enabledInstructionCount,
             injections.items.length,
           ),
+        ),
+        const SizedBox(height: 8),
+        ToolsSheetRow(
+          icon: Lucide.Package,
+          label: l10n.pluginsTitle,
+          onTap: () async {
+            Haptics.light();
+            await showPluginSelectionSheet(
+              context,
+              assistantId: widget.assistantId,
+            );
+          },
+          onLongPress: () {
+            Haptics.light();
+            final rootNav = Navigator.of(context, rootNavigator: true);
+            Navigator.of(context).maybePop();
+            Future.microtask(() {
+              rootNav.push(
+                MaterialPageRoute(builder: (_) => const PluginsPage()),
+              );
+            });
+          },
+          trailing: selectionTrailing(enabledPluginCount, plugins.items.length),
         ),
         if (hasWorldBooks) ...[
           const SizedBox(height: 8),

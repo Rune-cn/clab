@@ -203,7 +203,8 @@ $t = [System.IO.File]::ReadAllText($p)
 | 仓库服务 | lib/core/plugins/plugin_registry_service.dart | 拉取 index.json（`{"plugins":[...]}`）、下载 bundle、可选 sha256 校验 |
 | 存储 | lib/core/services/plugin_store.dart | `JsonBlobStore<PluginRecord>`，键 `plugins_v1` 与 `plugins_active_ids_by_assistant_v1`，默认助手键 `__global__`，写入走 `preferences.runExclusiveMutation` |
 | 状态 | lib/core/providers/plugin_provider.dart | 加载/启用/授权/设置值/安装/卸载；空库时播种内置插件，非空时补齐缺失的内置插件 |
-| UI | lib/features/plugins/pages/plugins_page.dart、plugin_detail_page.dart、plugin_editor_page.dart、plugin_add_actions.dart、widgets/plugin_list_view.dart | 列表（启用开关）、详情（独立设置 + 权限开关 + 只读脚本）、编辑器、导入/远程导入/新建 |
+| UI | lib/features/plugins/pages/plugins_page.dart、plugin_detail_page.dart、plugin_editor_page.dart、plugin_add_actions.dart、widgets/plugin_list_view.dart | 列表（启用开关）、详情（独立设置 + 权限开关 + 只读脚本 + 导出）、编辑器、导入/远程导入/新建 |
+| 会话内选择 | lib/features/chat/widgets/plugin_selection_sheet.dart | 聊天「工具」面板的插件行，按当前助手勾选要跑的插件 |
 | 桌面 | lib/desktop/setting/plugins_pane.dart | 桌面设置里的插件页，复用同一套 `PluginListView` |
 
 #### 1.9.3 脚本契约与两趟协议
@@ -244,7 +245,7 @@ end
 
 #### 1.9.5 启用、分发与本地化
 
-- 启用分两层：插件总开关 `enabled`（全局）+ 按助手的 `activeIds`（`settings_page.dart` 里的插件分区为全局入口，`PluginListView(assistantId: ...)` 已支持按助手过滤）。
+- 启用分两层：插件总开关 `enabled`（全局，插件分区里的总开关）+ 按助手的 `activeIds`（聊天输入框的「工具」面板新增插件行，点开是 `showPluginSelectionSheet`，按当前助手勾选；`PluginProvider.activesFor(assistantId)` 过滤 `enabled && activeIds`）。设置页的插件分区是全局管理入口（导入/编辑/权限/全局启用）。
 - 导入：本地 `*.clabplugin` / `*.json`（就是 `PluginBundle` 的 JSON 明文，不是 zip）；远程：填 index URL → 选条目 → 下载 → sha256 校验 → 安装。
 - 导出：详情页 AppBar 的下载按钮把 `PluginBundle(manifest, script).encode()` 存成 `<插件 id>.clabplugin`（`FilePicker.platform.saveFile`，桌面端再补写一次文件），与导入同一格式、可互相还原。
 - 新增 44 个 l10n key（42 个 `plugins*` + `pluginsExportTooltip`/`pluginsExportSuccess`，`app_en.arb` 与 `app_zh.arb`），外加 `contextLogSourcePlugin`（日志页用）；其余语言回退英文。
@@ -546,7 +547,7 @@ SHA256 `5269ED6FA7337040514E06D41F7C95C91EF07EB34A20EC1EF42B956BEF0448D6`；
 
 去广告供应商后（744f87571）重新打包：129,688,814 字节，SHA256 `2E994D262062D1AA40082302A04F47D215A4C7E340C58F710639635CD83F1FD2`，副本为 `clab-1.3.8-release-noads.apk`（D:\dev\artifacts）与 `C:\Users\Administrator\Downloads\2\clab-1.3.8-release.apk`。核对结果：aapt2 `package: name='app.clab' versionCode='91' versionName='1.3.8'`、`application-label:'clab'`、`native-code: 'arm64-v8a' 'armeabi-v7a' 'x86_64'`；apksigner 证书 SHA-256 仍为 `fdb739f8…57a5`；APK 内 `assets/icons/{sta1n,marucode,10dian,sean-ai,mumu-api,xinyun}` 命中 0 条。
 
-加入 Lua 插件系统后再打一次（本节提交）：130,493,590 字节，SHA256 `D3069EAA0B38094AA527EC0EE959FAE684CD779445F788A74E4076B567638D88`（构建 2026-12-06 13:40，Gradle assembleRelease 244.3s），副本为 `clab-1.3.8-release-plugins.apk`（D:\dev\artifacts）与 `C:\Users\Administrator\Downloads\2\clab-1.3.8-release.apk`；aapt2 与 apksigner 结果同上（package app.clab / 1.3.8 / 91 / label clab / 证书 fdb739f8…57a5）。
+加入 Lua 插件系统后再打一次（本节提交）：130,504,534 字节，SHA256 `2A0981053F6E767DEBA6F4F4AC7E484E797034B2E91852107372BEE327E029D7`（构建 2026-12-06 13:51，Gradle assembleRelease 243.0s），副本为 `clab-1.3.8-release-plugins.apk`（D:\dev\artifacts）与 `C:\Users\Administrator\Downloads\2\clab-1.3.8-release.apk`；aapt2 与 apksigner 结果同上（package app.clab / 1.3.8 / 91 / label clab / 证书 fdb739f8…57a5）。
 
 这次重打暴露了本机缺 GNU make：libsodium 的安卓钩子一旦需要重编（改过 pub-cache 里 sodium 的 hook/build.dart 就会让 `.dart_tool/hooks_runner` 缓存失效），configure 就报 `./configure: line 3292: make: command not found` → `config.status: error: Something went wrong bootstrapping makefile fragments`，随后是误导性的 `clang: error: argument to '-V' is missing` 与 `./conftest: cannot execute binary file`。已用 `winget install ezwinports.make` 装 GNU Make 4.4.1（`C:\Users\Administrator\AppData\Local\Microsoft\WinGet\Links\make.exe`，该目录本就在 PATH 里），之后构建通过。另注意：把 sodium 的 hook/build.dart 恢复成原包字节（1666 字节，sha256 `61AF1B97…C6B828`，可用 `https://pub.flutter-io.cn/api/archives/sodium-4.1.0%2B1.tar.gz` 比对）并不能让旧缓存复用，仍会重跑 configure——所以要么保持 make 可用，要么别动 pub-cache 里的钩子。
 
