@@ -3,6 +3,7 @@ import '../../services/memory/memory_tools.dart';
 import '../../services/search/search_tool_service.dart';
 import '../../services/search/web_fetch_tool_service.dart';
 import '../../../features/home/services/local_tools_service.dart';
+import '../subagent/subagent_tool.dart';
 import '../workspace/workspace_tools_service.dart';
 import 'generate_image_tool.dart';
 import 'view_image_tool.dart';
@@ -62,6 +63,13 @@ abstract final class BuiltInToolCatalog {
         name: GenerateImageTool.name,
         defaultDefinition: GenerateImageTool.definition(allowReferences: true),
         group: BuiltInToolGroup.images,
+      ),
+      // No dedicated group: every exhaustive switch over BuiltInToolGroup lives
+      // outside this feature, so `subagent` rides the local group.
+      BuiltInToolCatalogEntry(
+        name: SubagentTool.name,
+        defaultDefinition: SubagentTool.definition(),
+        group: BuiltInToolGroup.local,
       ),
     ];
 

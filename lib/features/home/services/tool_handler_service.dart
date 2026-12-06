@@ -34,6 +34,8 @@ import '../../../core/services/memory/memory_tools.dart';
 import '../../../core/services/search/search_tool_service.dart';
 import '../../../core/services/search/web_fetch_service.dart';
 import '../../../core/services/search/web_fetch_tool_service.dart';
+import '../../../core/services/subagent/subagent_service.dart';
+import '../../../core/services/subagent/subagent_tool.dart';
 import '../../../core/services/tools/tool_schema_overrides.dart';
 import '../../../core/services/tools/view_image_tool.dart';
 import '../../../core/services/skills/skills_service.dart';
@@ -428,6 +430,13 @@ class ToolHandlerService {
       }
     }
 
+    if (SubagentTool.isAvailable(
+      supportsTools: supportsTools,
+      conversationId: conversationId,
+    )) {
+      toolDefs.add(SubagentTool.definition());
+    }
+
     final overrides = settings.toolSchemaOverrides;
     if (overrides.isEmpty) return toolDefs;
     return ToolSchemaOverrides.apply(toolDefs, overrides);
@@ -784,6 +793,29 @@ class ToolHandlerService {
               toolCallId: toolCallId ?? '',
               approvalService: approvalService,
               conversationId: conversationId,
+            );
+          }
+
+          if (name == SubagentTool.name) {
+            if (conversationId == null) {
+              return _toolError(
+                error: 'tool_disabled',
+                message: 'Subagents require an active conversation.',
+                tool: name,
+              );
+            }
+            final provider = settings.currentModelProvider;
+            final model = settings.currentModelId;
+            return await SubagentTool.run(
+              SubagentService.chatApi(
+                configFor: settings.getProviderConfig,
+                defaultTarget: () => (provider == null || model == null)
+                    ? null
+                    : (providerKey: provider, modelId: model),
+                conversationId: conversationId,
+                assistantId: assistant?.id,
+              ),
+              args,
             );
           }
 

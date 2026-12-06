@@ -4,7 +4,11 @@ import 'dart:convert';
 import 'package:Kelivo/core/services/mcp/clab_plugin_dev/clab_plugin_dev_server.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-Future<dynamic> _rpc(PluginDevMcpServerEngine engine, String method, [Map<String, dynamic> params = const {}]) {
+Future<dynamic> _rpc(
+  PluginDevMcpServerEngine engine,
+  String method, [
+  Map<String, dynamic> params = const {},
+]) {
   return engine.handleMessage({
     'jsonrpc': '2.0',
     'id': 1,
@@ -13,11 +17,24 @@ Future<dynamic> _rpc(PluginDevMcpServerEngine engine, String method, [Map<String
   });
 }
 
-Future<String> _callTool(PluginDevMcpServerEngine engine, String name, Map<String, dynamic> args) async {
+Future<String> _callTool(
+  PluginDevMcpServerEngine engine,
+  String name,
+  Map<String, dynamic> args,
+) async {
   final res = await _rpc(engine, 'tools/call', {'name': name, 'arguments': args});
   final result = (res as Map)['result'] as Map;
   final content = result['content'] as List;
   return (content.first as Map)['text'] as String;
+}
+
+Future<Map<String, dynamic>> _json(
+  PluginDevMcpServerEngine engine,
+  String name,
+  Map<String, dynamic> args,
+) async {
+  final text = await _callTool(engine, name, args);
+  return jsonDecode(text) as Map<String, dynamic>;
 }
 
 void main() {
@@ -25,101 +42,137 @@ void main() {
   setUp(() => engine = PluginDevMcpServerEngine());
   tearDown(() => engine.close());
 
+  Future<Map<String, String>> scaffold({bool withTool = false}) async {
+    final text = await _callTool(engine, 'plugin_scaffold', <String, dynamic>{
+      'id': 'demo.plugin',
+      'name': 'Demo Plugin',
+      'description': 'Shows a demo entry under the composer.',
+      'languages': <String>['en', 'zh'],
+      'with_tool': withTool,
+    });
+    final decoded = jsonDecode(text) as Map<String, dynamic>;
+    final files = decoded['files'] as Map<String, dynamic>;
+    return files.map((key, value) => MapEntry(key, value as String));
+  }
+
+  Future<Map<String, dynamic>> validate(Map<String, String> files) =>
+      _json(engine, 'plugin_validate', <String, dynamic>{'files': files});
+
+  Future<Map<String, dynamic>> tryLoad(Map<String, String> files) =>
+      _json(engine, 'plugin_try_load', <String, dynamic>{'files': files});
+
   test('initialize reports the plugin-dev server', () async {
     final res = await _rpc(engine, 'initialize');
     final result = (res as Map)['result'] as Map;
     expect((result['serverInfo'] as Map)['name'], '@clab/plugin-dev');
+    expect((result['serverInfo'] as Map)['version'], '0.2.0');
   });
 
-  test('tools/list exposes the four authoring tools', () async {
+  test('tools/list exposes the package authoring tools', () async {
     final res = await _rpc(engine, 'tools/list');
     final tools = ((res as Map)['result'] as Map)['tools'] as List;
     final names = tools.map((t) => (t as Map)['name']).toList();
-    expect(names, containsAll(['plugin_spec', 'plugin_scaffold', 'plugin_validate', 'plugin_try_script']));
+    expect(
+      names,
+      containsAll(<String>[
+        'plugin_spec',
+        'plugin_scaffold',
+        'plugin_validate',
+        'plugin_try_load',
+        'plugin_try_script',
+      ]),
+    );
   });
 
-  test('plugin_spec explains the package layout', () async {
-    final text = await _callTool(engine, 'plugin_spec', const {});
-    expect(text, contains('plugin.json'));
-    expect(text, contains('on_request'));
+  test('plugin_spec describes the package layout', () async {
+    final spec = await _callTool(engine, 'plugin_spec', const {});
+    expect(spec, contains('package.json'));
+    expect(spec, contains('exports["./locale/*.json"]'));
+    expect(spec, contains('exports["./icon"]'));
+    expect(spec, contains('256 KiB'));
+    expect(spec, contains('1 MiB'));
+    expect(spec, contains('5 MiB'));
+    expect(spec, contains('meta.detail'));
+    expect(spec, contains('docs/DETAIL.md'));
+    expect(spec, contains('conversation.composer.dock'));
+    expect(spec, contains('README.md'));
   });
 
-  test('plugin_scaffold emits the package files', () async {
-    final text = await _callTool(engine, 'plugin_scaffold', {
-      'id': 'demo.scaffold',
-      'name': 'Scaffold',
-      'description': 'Scaffolded plugin',
-    });
-    final files = (jsonDecode(text) as Map).cast<String, dynamic>();
-    expect(files.keys, contains('plugin.json'));
-    expect(files.keys, contains('docs/DETAIL.md'));
-    expect(files.keys, contains('docs/DETAIL.zh.md'));
-    expect(files.keys, contains('icon.svg'));
-    expect(files.keys, contains('main.lua'));
-    final manifest = jsonDecode(files['plugin.json'] as String) as Map;
-    expect(manifest['id'], 'demo.scaffold');
-    expect(manifest['entry'], 'main.lua');
-    expect((manifest['locales'] as Map).keys, containsAll(['en', 'zh']));
+  test('scaffold produces a package with every required file', () async {
+    final files = await scaffold();
+    expect(
+      files.keys,
+      containsAll(<String>[
+        'package.json',
+        'plugin.json',
+        'locale/en.json',
+        'locale/zh.json',
+        'icon.svg',
+        'docs/DETAIL.md',
+        'README.md',
+      ]),
+    );
+    expect(files.containsKey('index.js'), isFalse);
+    final report = await validate(files);
+    expect(report['ok'], isTrue, reason: '$report');
   });
 
-  test('plugin_scaffold without a script drops the entry', () async {
-    final text = await _callTool(engine, 'plugin_scaffold', {
-      'id': 'demo.plain',
-      'name': 'Plain',
-      'with_script': false,
-    });
-    final files = (jsonDecode(text) as Map).cast<String, dynamic>();
-    expect(files.containsKey('main.lua'), isFalse);
-    final manifest = jsonDecode(files['plugin.json'] as String) as Map;
-    expect(manifest['entry'], '');
+  test('scaffold with a tool validates and loads', () async {
+    final files = await scaffold(withTool: true);
+    expect(files.keys, containsAll(<String>['index.js', 'main.lua']));
+    final report = await validate(files);
+    expect(report['ok'], isTrue, reason: '$report');
+    final load = await tryLoad(files);
+    expect(load['ok'], isTrue, reason: '$load');
+    expect((load['entry'] as Map)['path'], 'main.lua');
+    expect((load['entry'] as Map)['kind'], 'lua');
   });
 
-  test('plugin_validate rejects a bad id', () async {
-    final text = await _callTool(engine, 'plugin_validate', {
-      'manifest': {'id': '#bad', 'name': 'Bad', 'version': '1.0.0'},
-    });
-    final report = jsonDecode(text) as Map;
+  test('validate rejects an icon over 256 KiB', () async {
+    final files = await scaffold();
+    files['icon.svg'] = 'a' * 262200;
+    final report = await validate(files);
     expect(report['ok'], isFalse);
-    final issues = (report['issues'] as List).cast<Map>();
-    expect(issues.any((i) => i['field'] == 'id' && i['level'] == 'error'), isTrue);
+    final problems = (report['problems'] as List).map((p) => (p as Map)['message']).join('\n');
+    expect(problems, contains('icon exceeds 256 KiB'));
   });
 
-  test('plugin_validate rejects two detail images', () async {
-    final text = await _callTool(engine, 'plugin_validate', {
-      'manifest': {'id': 'demo.docs', 'name': 'Docs', 'version': '1.0.0'},
-      'docs': {
-        'en': '![a](a.svg)\n\n![b](b.svg)\n',
-      },
-    });
-    final report = jsonDecode(text) as Map;
+  test('validate rejects a detail document with two images', () async {
+    final files = await scaffold();
+    files['docs/DETAIL.md'] =
+        '# Demo\n\n![one](preview.svg)\n\n![two](preview.svg)\n';
+    final report = await validate(files);
     expect(report['ok'], isFalse);
-    final issues = (report['issues'] as List).cast<Map>();
-    expect(issues.any((i) => i['field'] == 'docs.en' && i['level'] == 'error'), isTrue);
+    final problems = (report['problems'] as List).map((p) => (p as Map)['message']).join('\n');
+    expect(problems, contains('exactly one feature image'));
   });
 
-  test('plugin_validate accepts a complete package', () async {
-    final text = await _callTool(engine, 'plugin_validate', {
-      'manifest': {
-        'id': 'demo.ok',
-        'name': 'Ok',
-        'version': '1.0.0',
-        'entry': 'main.lua',
-      },
-      'script': 'function on_request(ctx) return {} end',
-      'locales': {
-        'en': {'title': 'Ok', 'description': 'Fine'},
-      },
-    });
-    final report = jsonDecode(text) as Map;
-    expect(report['ok'], isTrue);
+  test('validate rejects a path that escapes the package', () async {
+    final files = await scaffold();
+    files['../evil.md'] = 'nope';
+    final report = await validate(files);
+    expect(report['ok'], isFalse);
+    final problems = (report['problems'] as List).map((p) => (p as Map)['message']).join('\n');
+    expect(problems, contains('must stay inside the package'));
   });
 
-  test('plugin_try_script runs the script and reports the injection', () async {
-    final text = await _callTool(engine, 'plugin_try_script', {
-      'script': 'function on_request(ctx) return {system_prompt_append = "hello from lua"} end',
-    });
-    final result = jsonDecode(text) as Map;
-    expect(result['ok'], isTrue);
-    expect(result['system_prompt_append'], 'hello from lua');
+  test('try_load reports a missing entry file', () async {
+    final files = await scaffold(withTool: true);
+    files.remove('main.lua');
+    final report = await tryLoad(files);
+    expect(report['ok'], isFalse);
+    final problems = (report['problems'] as List).map((p) => (p as Map)['message']).join('\n');
+    expect(problems, contains('is not in the package'));
+  });
+
+  test('plugin_try_script answers with a deprecation notice', () async {
+    final files = await scaffold();
+    final report = await _json(
+      engine,
+      'plugin_try_script',
+      <String, dynamic>{'files': files},
+    );
+    expect(report['deprecated'], isTrue);
+    expect(report['notice'], contains('plugin_try_load'));
   });
 }

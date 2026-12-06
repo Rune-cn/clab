@@ -260,6 +260,7 @@ flutter:
     - assets/skills/visualize/
     - assets/skills/visualize/references/
     - assets/model_catalog/models_dev.json
+    - assets/plugin_host/
   #   - images/a_dot_ham.jpeg
 
   # An image asset can refer to one or more resolution-specific "variants", see

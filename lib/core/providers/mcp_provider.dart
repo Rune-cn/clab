@@ -13,6 +13,7 @@ import '../services/plugin_store.dart';
 import '../services/mcp/stdio_command_resolver.dart';
 import '../services/mcp/workspace_stdio_transport.dart';
 import '../services/mcp/workspace_stdio_command.dart';
+import '../services/node/node_runtime.dart';
 import '../services/workspace/workspace_runtime.dart';
 import '../models/environment_state.dart';
 import '../models/workspace.dart';
@@ -692,12 +693,19 @@ class McpProvider extends ChangeNotifier {
     }
   }
 
-  /// The in-memory servers every install ships with, in menu order.
+  /// The built-in servers every install ships with, in menu order.
   static const List<({String id, String name})> builtinServerSpecs = [
     (id: 'clab_fetch', name: '@clab/fetch'),
     (id: 'clab_plugin_dev', name: '@clab/plugin-dev'),
     (id: 'clab_plugin_tools', name: '@clab/plugin-tools'),
+    (id: _nodeHostServerId, name: '@clab/node-host'),
   ];
+
+  /// The only stdio built-in: it runs host plugins on the workspace's Node.js.
+  static const String _nodeHostServerId = 'clab_node_host';
+
+  /// Built-in servers ship with the app and are never removable.
+  static bool isBuiltinServerId(String id) => _normalizeBuiltinId(id) != null;
 
   /// Maps an id from an older export onto the id used today.
   static String? _normalizeBuiltinId(String id) {
@@ -708,6 +716,9 @@ class McpProvider extends ChangeNotifier {
     }
     if (lower == 'clab_plugin_tools' || lower == 'kelivo_plugin_tools') {
       return 'clab_plugin_tools';
+    }
+    if (lower == _nodeHostServerId || lower == 'kelivo_node_host') {
+      return _nodeHostServerId;
     }
     return null;
   }
@@ -737,23 +748,46 @@ class McpProvider extends ChangeNotifier {
   }
 
   List<McpServerConfig> _missingBuiltinServers(List<McpServerConfig> servers) {
+    // Every transport counts as present: the node host is stdio, so filtering
+    // on in-memory servers alone would re-add it on every load.
     final present = <String>{
-      for (final server in servers)
-        if (server.transport == McpTransportType.inmemory)
-          _normalizeBuiltinId(server.id) ?? server.id,
+      for (final server in servers) _normalizeBuiltinId(server.id) ?? server.id,
     };
     return [
       for (final spec in builtinServerSpecs)
         if (!present.contains(spec.id))
-          McpServerConfig(
-            id: spec.id,
-            // Fetch is useful out of the box; plugin development is opt-in.
-            enabled: spec.id == 'clab_fetch',
-            name: spec.name,
-            transport: McpTransportType.inmemory,
-            tools: const <McpToolConfig>[], // refreshed on connect
-          ),
+          // Fetch is useful out of the box; the rest are opt-in.
+          _builtinServer(spec, enabled: spec.id == 'clab_fetch'),
     ];
+  }
+
+  /// Builds the shipped config for an entry of [builtinServerSpecs].
+  ///
+  /// `@clab/node-host` is the only stdio built-in: it launches the workspace's
+  /// Node.js binary and the plugin host script, exactly like any other
+  /// workspace stdio server. It ships disabled because it needs a workspace
+  /// binding (and an installed Node.js) before it can start.
+  static McpServerConfig _builtinServer(
+    ({String id, String name}) spec, {
+    required bool enabled,
+  }) {
+    if (spec.id == _nodeHostServerId) {
+      return McpServerConfig(
+        id: spec.id,
+        enabled: enabled,
+        name: spec.name,
+        transport: McpTransportType.stdio,
+        command: NodeRuntimeService.guestNodePath,
+        args: <String>[NodeRuntimeService.guestHostScriptPath],
+      );
+    }
+    return McpServerConfig(
+      id: spec.id,
+      enabled: enabled,
+      name: spec.name,
+      transport: McpTransportType.inmemory,
+      tools: const <McpToolConfig>[], // refreshed on connect
+    );
   }
 
   /// Picks the engine that backs a built-in server.
@@ -1017,19 +1051,12 @@ class McpProvider extends ChangeNotifier {
         // state the file carried when it named them.
         for (final spec in builtinServerSpecs) {
           final enabled = inMemoryEnabled[spec.id] ??
-              (spec.id == 'clab_plugin_tools'
+              (spec.id == 'clab_plugin_tools' || spec.id == _nodeHostServerId
                   ? false
                   : spec.id == 'clab_fetch' && legacyInMemorySeen
                   ? legacyInMemoryEnabled
                   : true);
-          next.add(
-            McpServerConfig(
-              id: spec.id,
-              enabled: enabled,
-              name: spec.name,
-              transport: McpTransportType.inmemory,
-            ),
-          );
+          next.add(_builtinServer(spec, enabled: enabled));
         }
       } else if (data is List) {
         // Attempt to parse internal list format. Be tolerant to transport string variants.
@@ -1304,6 +1331,7 @@ class McpProvider extends ChangeNotifier {
   }
 
   Future<void> removeServer(String id) async {
+    if (isBuiltinServerId(id)) return;
     _DetachedConnection? detached;
     await _serializeServerMutation(() async {
       final next = _servers.where((e) => e.id != id).toList(growable: false);
@@ -1449,12 +1477,14 @@ class McpProvider extends ChangeNotifier {
   }
 
   Future<void> removeServers(Set<String> ids) async {
-    for (final id in ids) {
+    final removable = ids.where((id) => !isBuiltinServerId(id)).toSet();
+    if (removable.isEmpty) return;
+    for (final id in removable) {
       await removeServer(id);
     }
     await _updatePresentation(
       (current) => current.copyWith(
-        servers: {...current.servers}..removeWhere((id, _) => ids.contains(id)),
+        servers: {...current.servers}..removeWhere((id, _) => removable.contains(id)),
       ),
     );
   }

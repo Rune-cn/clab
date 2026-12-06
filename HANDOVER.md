@@ -402,6 +402,49 @@ test/core/plugins/plugin_registry_market_test.dart 共 9 条：版本比较（�
 - 不做自动更新检查与后台轮询：只在打开市场页时比较一次。
 - 不做安装量/星标等社区指标。
 
+### 1.13 内置 MCP 不可删除（2026-12-06）
+
+clab_fetch / clab_plugin_dev / clab_plugin_tools 这类内置服务器随应用分发，之前只是「删了下次启动会被补回来」，用户能在列表里把记录连同分组、图标、工具开关一起删掉，行为上像可删但实际删不掉。这一版把语义写死：
+
+- lib/core/providers/mcp_provider.dart 新增 static bool isBuiltinServerId(String id)（走 _normalizeBuiltinId，兼容 kelivo_* 旧 id）；removeServer 直接 return，removeServers 先过滤掉内置 id，移除后集合为空就整体返回，不再写回 presentation（分组/图标/工具偏好）。
+- lib/features/mcp/widgets/mcp_management_view.dart：单条菜单里的「删除」对内置项不渲染；多选删除按钮在选中项全是内置项时禁用，混合选择时只删非内置项。
+- 开关仍然保留：用户可以把内置服务器停用，不提供删除，这是本轮确认过的边界。
+
+### 1.14 工作区 Node 插件宿主、包视角的 plugin-dev MCP、内置 subagent 工具（2026-12-06）
+
+这一轮把「DSH 插件能真跑」缺的两块补上：JS 运行时与包级工具链，并新增一个模型可调的 subagent 工具。三项都在同一批里，分开记。
+
+#### 1.14.1 工作区 Node 运行时（不增包体、不引原生库）
+
+DSH 插件本体是 cordis 包（JS），Android 上没有 Node 就永远跑不了。方案是复用已有能力：PRoot Linux 工作区（`android/app/src/main/kotlin/com/psyche/kelivo/workspace/$` + jniLibs 里的 libproot_exec.so）已经在设备上跑着 Linux，且`WorkspaceStdioTransport`（lib/core/services/mcp/workspace_stdio_transport.dart）本来就能把 stdio MCP 命令塞进工作区执行。于是 Node 只是一个下载到 rootfs 里的可执行文件，宿主是一个普通 stdio MCP 服务器，APK 不增 ABI、不进原生库。
+
+- `lib/core/services/node/node_release_catalog.dart`（163 行）：钉死 Node v22.23.5，4 条真实 sha256（glibc arm64/x64 取 nodejs.org，musl arm64/x64 取 unofficial-builds），`libcFor(distro)` 把 ubuntu/debian 映射到 glibc、alpine 到 musl，其它返回 null。
+- `lib/core/services/node/node_runtime.dart`（554 行，`NodeRuntimeService`）：`status()` 永不抛（无 rootfs 返回 absent）；`install()` 流程为下载到 `.part` → sha256 比对 → `extractFileToDisk(verify: true)` → chmod 0755 → 改名到 `<rootfs>/root/.clab/node` → 写 marker `.clab-node` → 复制宿主 → done，幂等（marker、版本、bin/node 都匹配时跳过下载）。错误码：download_failed / checksum_mismatch / extract_failed / unsupported_distro / unsupported_alpine / unsupported_arch / rootfs_missing / permission_failed / host_assets_failed。
+- Guest 路径常量：`guestNodePath = /root/.clab/node/bin/node`、`guestHostScriptPath = /root/.clab/plugin-host/host.mjs`、`guestPluginsPath = /root/.clab/plugin-host/plugins.json`。
+- `assets/plugin_host/host.mjs`（322 行）+ `package.json`（type: module），已进 pubspec assets：newline-delimited JSON-RPC，支持 initialize / ping / tools/list / tools/call / resources/list / prompts/list / shutdown，未知方法 -32601、parse error -32700、异常 -32603；stdout 只走协议帧（console.* 全部改写到 stderr）。从 `plugins.json` 读 `{plugins:[{id,entry,enabled,config}]}`，动态 import，支持 `export apply(ctx)` 或 default 函数，用 `ctx.tool(name, schema, handler)` 收集工具；插件 import 失败只进 `loadErrors`（由内置 host_status 工具暴露），工具抛错返回 `isError: true`。`ctx.llm/prompt/slot` 目前是 undefined，注释标了 FUTURE。
+- 内置 MCP：`clab_node_host` / `@clab/node-host`，transport stdio，`command: /root/.clab/node/bin/node`、`args: [/root/.clab/plugin-host/host.mjs]`，默认停用；`_normalizeBuiltinId` 认 kelivo_node_host。`_missingBuiltinServers` 的 present 集合不再过滤 inmemory（否则每次启动都会重复补建 stdio 宿主）。
+- host.mjs 真机冒烟（本机 node v22.23.2）：6 条 JSON-RPC 依次得到 initialize 握手、tools/list 三个工具（host_status、notes_ping、notes_boom）、tools/call 正常返回 `{"pong":"clab","plugin":"notes"}`、抛错工具返回 `isError:true` 且文本只含 message（堆栈留 stderr）、host_status 报出坏插件的 loadErrors、未知名 `bogus/method` 得到 -32601。
+
+#### 1.14.2 plugin-dev MCP 改成包视角（旧的 Lua 视角作废）
+
+- 新增 `lib/core/services/mcp/clab_plugin_dev/plugin_package.dart`（1478 行，纯 Dart）：`pluginPackageSpec`（中文包规范十一节，含文件树、package.json、plugin.json、locale、图标四格式与 256 KiB、详情文档恰好一行图 + 1 MiB/5 MiB、README 回落、settings、tools、slots 与最小示例）、`buildPluginScaffold`（产出 package.json/plugin.json/locale/{en,zh}.json/icon.svg/docs/DETAIL.md 与每语言变体/docs/preview.svg/README.md，with_tool 再加 index.js 与 main.lua）、`validatePluginPackage`（把 file map 编成内存 zip 交给 `PluginBundleCodec.decodeZip`，不复制规则；再补包级规则：详情图数量、package.json 必填与 exports/files 一致性、locale 结构、tools/slots/settings 合法性、路径逃逸）、`loadPluginPackage`（只做静态可加载性判断，不执行脚本）。
+- `clab_plugin_dev_server.dart` 工具改为 plugin_spec / plugin_scaffold / plugin_validate / plugin_try_load，旧名 plugin_try_script 作为 deprecated 别名保留；serverInfo 版本 0.2.0。
+- 测试 `test/core/services/mcp/clab_plugin_dev_server_test.dart` 10 条。
+
+#### 1.14.3 内置 subagent 工具
+
+- `lib/core/services/subagent/subagent_definition.dart`（143 行）：`SubagentLimits{maxDepth=2, maxTurns=1, timeout=120s, maxConcurrent=3}`、错误码 timeout/provider_failed/empty_response/depth_exceeded、`SubagentRequest{prompt, systemPrompt?, providerId?, modelId?, maxTurns?}`。
+- `subagent_service.dart`（266 行 + 时长格式化助手）：单次非流式补全，调 `ChatApiService.generateMessage(..., builtInToolMode: none, textOnly: true, skipImageParsing: true, parseMarkdownImageLinks: false)`；并发用全应用级 FIFO `SubagentService.sharedLimiter` 排队而不是拒绝；depth ≥ 2 直接 depth_exceeded 且不外呼。
+- `subagent_tool.dart`（103 行）：工具名 subagent，参数 prompt（必填）/system/model，只在 `supportsTools && conversationId != null` 时注入定义（否则 assistant_search_test 的精确工具名断言会挂），失败返回既有 `{type: tool_error, error, message, tool}` 信封。
+- 注册：built_in_tool_catalog.dart 归入 `BuiltInToolGroup.local`（不新增枚举值，因为 tool_schemas_pane.dart:162 与 tool_schema_settings_page.dart:103 是穷举 switch）；built_in_tool_names.dart 的 functions 加 subagent。分发点在 `tool_handler_service.dart:799`，插在 tool_disabled 兜底之前。
+- 测试 `test/core/services/subagent/subagent_service_test.dart`、`subagent_tool_test.dart`。
+- 限制：子代理不继承调用方历史、不带工具、单轮；model 只认 model id，不解析 provider/model。
+
+#### 1.14.4 本轮验收与未接线部分
+
+- `dart analyze --fatal-infos lib test` → No issues found!。插件/存储/MCP/模型/子代理/Node 六组共 302 通过 1 skip；其中两条首轮失败是真缺陷，已修：plugin_spec 规范正文补上 `exports["./locale/*.json"]` 这种写法（原来只有 JSON 示例）、子代理超时文案把 20ms 显示成 0 秒（改成 <1s 用 ms、<60s 用 seconds、否则 minutes）。
+- 未接线（下一步的前置，别误以为已经能用）：①没有任何 UI 调用 `NodeRuntimeService.install()`，所以 `@clab/node-host` 打开前必须先接一个「安装 Node 运行时」入口；②`plugins.json` 没有从 `PluginStore` 同步的通道，而现有 `PluginRecord` 只存 Lua 脚本、没有 JS 包文件，所以 JS 插件这一层还缺「包文件存储 + 同步 + 安装入口」三件套。
+
 ---
 
 ## 2. 产品能力（读懂这个仓库的前提）

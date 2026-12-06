@@ -439,12 +439,13 @@ class _McpManagementViewState extends State<McpManagementView> {
             onTap: () =>
                 _run(() => context.read<McpProvider>().reconnect(server.id)),
           ),
-          ActionSheetItem(
-            icon: Lucide.Trash2,
-            label: l10n.mcpPageDelete,
-            destructive: true,
-            onTap: () => _delete({server.id}),
-          ),
+          if (!McpProvider.isBuiltinServerId(server.id))
+            ActionSheetItem(
+              icon: Lucide.Trash2,
+              label: l10n.mcpPageDelete,
+              destructive: true,
+              onTap: () => _delete({server.id}),
+            ),
         ],
       ),
     );
@@ -716,9 +717,19 @@ class _McpManagementViewState extends State<McpManagementView> {
             Expanded(
               child: IosTextButton(
                 key: const ValueKey('mcp-selection-delete'),
-                onPressed: selected.isEmpty || _busy
+                onPressed: selected.isEmpty ||
+                        _busy ||
+                        !selected.any(
+                          (id) => !McpProvider.isBuiltinServerId(id),
+                        )
                     ? null
-                    : () => _delete(selected),
+                    : () => _delete(
+                        selected
+                            .where(
+                              (id) => !McpProvider.isBuiltinServerId(id),
+                            )
+                            .toSet(),
+                      ),
                 icon: Lucide.Trash2,
                 color: Theme.of(context).colorScheme.error,
                 label: l10n.mcpPageDelete,
