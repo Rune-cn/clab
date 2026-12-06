@@ -19214,6 +19214,39 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get pluginsEditorDetailInvalid =>
       '详细说明必须是插件包内 .md 或 .markdown 文件的相对路径。';
+
+  @override
+  String get pluginsMarketTitle => '插件市场';
+
+  @override
+  String get pluginsMarketUrlHint => 'https://example.com/plugins.json';
+
+  @override
+  String get pluginsMarketLoad => '加载索引';
+
+  @override
+  String get pluginsMarketSearchHint => '搜索名称、标签或作者';
+
+  @override
+  String get pluginsMarketEmpty => '没有匹配的插件';
+
+  @override
+  String get pluginsMarketInstall => '安装';
+
+  @override
+  String get pluginsMarketUpdate => '更新';
+
+  @override
+  String get pluginsMarketInstalled => '已安装';
+
+  @override
+  String get pluginsMarketIncompatible => '需要更高版本';
+
+  @override
+  String get pluginsMarketFailed => '索引加载失败';
+
+  @override
+  String get pluginsMarketTagAll => '全部';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).

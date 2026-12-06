@@ -35476,6 +35476,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The detail document must be a relative path to an .md or .markdown file inside the package.'**
   String get pluginsEditorDetailInvalid;
+
+  /// No description provided for @pluginsMarketTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugin market'**
+  String get pluginsMarketTitle;
+
+  /// No description provided for @pluginsMarketUrlHint.
+  ///
+  /// In en, this message translates to:
+  /// **'https://example.com/plugins.json'**
+  String get pluginsMarketUrlHint;
+
+  /// No description provided for @pluginsMarketLoad.
+  ///
+  /// In en, this message translates to:
+  /// **'Load index'**
+  String get pluginsMarketLoad;
+
+  /// No description provided for @pluginsMarketSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search name, tag or author'**
+  String get pluginsMarketSearchHint;
+
+  /// No description provided for @pluginsMarketEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No plugin matched'**
+  String get pluginsMarketEmpty;
+
+  /// No description provided for @pluginsMarketInstall.
+  ///
+  /// In en, this message translates to:
+  /// **'Install'**
+  String get pluginsMarketInstall;
+
+  /// No description provided for @pluginsMarketUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get pluginsMarketUpdate;
+
+  /// No description provided for @pluginsMarketInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed'**
+  String get pluginsMarketInstalled;
+
+  /// No description provided for @pluginsMarketIncompatible.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs newer clab'**
+  String get pluginsMarketIncompatible;
+
+  /// No description provided for @pluginsMarketFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the index'**
+  String get pluginsMarketFailed;
+
+  /// No description provided for @pluginsMarketTagAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get pluginsMarketTagAll;
 }
 
 class _AppLocalizationsDelegate

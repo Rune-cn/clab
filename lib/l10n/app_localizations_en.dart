@@ -20435,4 +20435,37 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get pluginsEditorDetailInvalid =>
       'The detail document must be a relative path to an .md or .markdown file inside the package.';
+
+  @override
+  String get pluginsMarketTitle => 'Plugin market';
+
+  @override
+  String get pluginsMarketUrlHint => 'https://example.com/plugins.json';
+
+  @override
+  String get pluginsMarketLoad => 'Load index';
+
+  @override
+  String get pluginsMarketSearchHint => 'Search name, tag or author';
+
+  @override
+  String get pluginsMarketEmpty => 'No plugin matched';
+
+  @override
+  String get pluginsMarketInstall => 'Install';
+
+  @override
+  String get pluginsMarketUpdate => 'Update';
+
+  @override
+  String get pluginsMarketInstalled => 'Installed';
+
+  @override
+  String get pluginsMarketIncompatible => 'Needs newer clab';
+
+  @override
+  String get pluginsMarketFailed => 'Could not load the index';
+
+  @override
+  String get pluginsMarketTagAll => 'All';
 }

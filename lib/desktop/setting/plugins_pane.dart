@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/providers/plugin_provider.dart';
+import '../../features/plugins/pages/plugin_market_page.dart';
 import '../../features/plugins/plugin_add_actions.dart';
 import '../../features/plugins/widgets/plugin_list_view.dart';
 import '../../icons/lucide_adapter.dart';
@@ -65,6 +66,15 @@ class _DesktopPluginsPaneState extends State<DesktopPluginsPane> {
                             ),
                           ),
                         ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: l10n.pluginsMarketTitle,
+                      icon: const Icon(Lucide.Sparkles, size: 18),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const PluginMarketPage(),
+                        ),
                       ),
                     ),
                     IconButton(

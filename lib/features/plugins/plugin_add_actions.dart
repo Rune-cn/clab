@@ -99,7 +99,7 @@ Future<void> importPluginFromUrl(BuildContext context) async {
   if (!context.mounted || url == null || url.isEmpty) return;
   final List<PluginRegistryEntry> entries;
   try {
-    entries = await PluginRegistryService.fetchIndex(url);
+    entries = (await PluginRegistryService.fetchIndex(url)).plugins;
   } catch (e) {
     if (!context.mounted) return;
     showAppSnackBar(

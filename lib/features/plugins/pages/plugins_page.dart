@@ -6,8 +6,9 @@ import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
 import '../plugin_add_actions.dart';
 import '../widgets/plugin_list_view.dart';
+import 'plugin_market_page.dart';
 
-enum _AddAction { importFile, importUrl, create }
+enum _AddAction { market, importFile, importUrl, create }
 
 class PluginsPage extends StatefulWidget {
   const PluginsPage({super.key});
@@ -28,6 +29,10 @@ class _PluginsPageState extends State<PluginsPage> {
 
   Future<void> _handleAction(_AddAction action) async {
     switch (action) {
+      case _AddAction.market:
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const PluginMarketPage()),
+        );
       case _AddAction.importFile:
         await importPluginFromFile(context);
       case _AddAction.importUrl:
@@ -48,6 +53,14 @@ class _PluginsPageState extends State<PluginsPage> {
             tooltip: l10n.pluginsAddTitle,
             onSelected: _handleAction,
             itemBuilder: (ctx) => [
+              PopupMenuItem(
+                value: _AddAction.market,
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Lucide.Sparkles, size: 18),
+                  title: Text(l10n.pluginsMarketTitle),
+                ),
+              ),
               PopupMenuItem(
                 value: _AddAction.importFile,
                 child: ListTile(

@@ -7205,5 +7205,16 @@
   "pluginsEditorDetailLabel": "详细说明",
   "pluginsEditorDetailHint": "插件包内单图文档的相对路径，例如 docs/DETAIL.md",
   "pluginsEditorIconInvalid": "图标必须是插件包内 .svg、.png、.jpg 或 .webp 文件的相对路径。",
-  "pluginsEditorDetailInvalid": "详细说明必须是插件包内 .md 或 .markdown 文件的相对路径。"
+  "pluginsEditorDetailInvalid": "详细说明必须是插件包内 .md 或 .markdown 文件的相对路径。",
+  "pluginsMarketTitle": "插件市场",
+  "pluginsMarketUrlHint": "https://example.com/plugins.json",
+  "pluginsMarketLoad": "加载索引",
+  "pluginsMarketSearchHint": "搜索名称、标签或作者",
+  "pluginsMarketEmpty": "没有匹配的插件",
+  "pluginsMarketInstall": "安装",
+  "pluginsMarketUpdate": "更新",
+  "pluginsMarketInstalled": "已安装",
+  "pluginsMarketIncompatible": "需要更高版本",
+  "pluginsMarketFailed": "索引加载失败",
+  "pluginsMarketTagAll": "全部"
 }

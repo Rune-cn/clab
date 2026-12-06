@@ -26305,5 +26305,16 @@
   "pluginsEditorDetailLabel": "Detail document",
   "pluginsEditorDetailHint": "Package-relative path to the single-image document, for example docs/DETAIL.md",
   "pluginsEditorIconInvalid": "The icon must be a relative path to an .svg, .png, .jpg or .webp file inside the package.",
-  "pluginsEditorDetailInvalid": "The detail document must be a relative path to an .md or .markdown file inside the package."
+  "pluginsEditorDetailInvalid": "The detail document must be a relative path to an .md or .markdown file inside the package.",
+  "pluginsMarketTitle": "Plugin market",
+  "pluginsMarketUrlHint": "https://example.com/plugins.json",
+  "pluginsMarketLoad": "Load index",
+  "pluginsMarketSearchHint": "Search name, tag or author",
+  "pluginsMarketEmpty": "No plugin matched",
+  "pluginsMarketInstall": "Install",
+  "pluginsMarketUpdate": "Update",
+  "pluginsMarketInstalled": "Installed",
+  "pluginsMarketIncompatible": "Needs newer clab",
+  "pluginsMarketFailed": "Could not load the index",
+  "pluginsMarketTagAll": "All"
 }

@@ -363,6 +363,43 @@ end
 - 新增 test/core/plugins/plugin_bundle_dsh_test.dart（15 条）、test/core/plugins/plugin_slots_test.dart（6 条）、test/core/services/mcp/plugin_tools_server_test.dart（11 条），plugin_test.dart 增 1 条图标往返。插件相关与受影响面共 282 条跑通（含 266 条批量回归），dart analyze --fatal-infos lib test 无问题。
 - 已知限制：tools/list 只看全局 enabled，不区分助手级激活（同一插件对每个会话都可见）；插槽的 = 表达式每次求值起一个 isolate（1.8s 超时，期间显示原文）；tool handler 收到的参数是 JSON 字符串，脚本里要 clab.json_decode；encodeZip 写的是 plugin.json 而不是 package.json + dsh.bundle.patch，导出物与 DSH 同构但不能直接当 DSH 包装；目录形态（非 zip）导入未实现；detailMaxBytes / detailImageMaxBytes 未接配置，硬编码规范默认值。
 
+### 1.12 插件市场（2026-12-06）
+
+仿 DSH 插件市场（@deepseek-ai/dsh-plugin-market + @dsh-market/schema v0.1.4）做的浏览层：仍是一个静态 index.json，clab 只取其中与自身能力对应的字段。
+
+#### 1.12.1 与 DSH 市场 schema 的对照
+
+| DSH 字段 | clab 对应 | 说明 |
+| --- | --- | --- |
+| MarketData.schemaVersion / generatedAt | PluginIndex.schemaVersion / generatedAt | 仅展示，不做版本校验 |
+| DshPlugin.id / name / description / tags / owner | PluginRegistryEntry.id / name / description / tags / author | 缺 description 时界面只显示名称 |
+| DshPlugin.install.dshEngines | PluginRegistryEntry.engines | 写成版本区间字符串，语义对齐 DSH：未知不得拦截 |
+| InstallInfo.method / commands | 无 | clab 只有一种安装形态：下载 .clabplugin（或 zip）再安装 |
+| PracticalScore / curated / sources / packs | 无 | 属于服务端聚合数据，clab 不计算 |
+
+#### 1.12.2 索引格式与实现
+
+- 索引：{ "schemaVersion": 1, "generatedAt": "2026-12-06", "plugins": [ { id, name, version, description, url, sha256, author?, homepage?, tags?, engines?, size?, updatedAt? } ] }。url 指向 zip，sha256 非空时强制校验。
+- lib/core/plugins/plugin_registry_service.dart：PluginIndex / PluginRegistryEntry / PluginRegistryService.fetchIndex / download，另有 compareVersions、versionIsNewer、enginesAllow 三个纯函数。
+- engines 语法：>=、>、<=、<、^、~、精确、*、|| 组合；engines 或当前应用版本为空一律视为兼容（与 DSH 的「未知不得拦截」一致）。
+- 安装按钮的三态：可安装 / 已装且索引版本更高（更新）/ 已装（禁用）；版本更高才提示更新，比较忽略 +build 与 -pre 段。
+
+#### 1.12.3 界面与入口
+
+- lib/features/plugins/pages/plugin_market_page.dart：索引地址输入（记住上一次）、搜索（名称/描述/作者/标签）、标签筛选chip、安装/更新按钮、错误重试。应用版本取自 PackageInfo.fromPlatform()，取不到就不做兼容性拦截。
+- 入口两处：移动端插件页右上菜单第一项、桌面 DesktopPluginsPane 头部第一个图标（都是 Lucide.Sparkles）。旧的「从链接导入单个插件」菜单项保留，用于只拿到 sha256 直链的场景。
+- 下载复用 PluginRegistryService.download，校验后交给 installPluginBundle，与文件导入完全同一条路径。
+
+#### 1.12.4 测试
+
+test/core/plugins/plugin_registry_market_test.dart 共 9 条：版本比较（分段、1.10 > 1.9.9、忽略 build/pre、未安装版本）、engines（空值与未知不拦截、>=、^、<=、精确、||）、索引条目（market 字段解析与 tags 过滤、sha256 归一为小写、仅有 id+url 的旧格式、缺 id 或 url 丢弃、索引标签去重）。
+
+#### 1.12.5 没做的部分
+
+- 不做评分、整合包、跨生态（skill/cordis-plugin）类型标记：这些需要服务端抓取与计算，clab 只消费索引。
+- 不做自动更新检查与后台轮询：只在打开市场页时比较一次。
+- 不做安装量/星标等社区指标。
+
 ---
 
 ## 2. 产品能力（读懂这个仓库的前提）
