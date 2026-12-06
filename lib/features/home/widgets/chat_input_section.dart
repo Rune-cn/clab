@@ -22,11 +22,13 @@ import '../../../core/providers/mcp_provider.dart';
 import '../../../core/providers/quick_phrase_provider.dart';
 import '../../../core/providers/world_book_provider.dart';
 import '../../../core/providers/instruction_injection_provider.dart';
+import '../../../core/models/plugin.dart';
 import '../../../core/services/chat/chat_service.dart';
 import '../../../core/services/skills/skills_service.dart';
 import '../../../features/workspace/widgets/environment/environment_status_chip.dart';
 import '../../../features/workspace/workspace_navigation.dart';
 import '../../../theme/design_tokens.dart';
+import '../../plugins/widgets/plugin_slot_host.dart';
 import 'chat_input_bar.dart';
 import 'model_icon.dart';
 import '../../chat/widgets/context_operations_panel.dart';
@@ -331,6 +333,10 @@ class ChatInputSection extends StatelessWidget {
             ),
           ),
         Flexible(child: bar),
+        PluginSlotHost(
+          slotId: PluginSlot.composerDock,
+          assistantId: a?.id,
+        ),
       ],
     );
   }

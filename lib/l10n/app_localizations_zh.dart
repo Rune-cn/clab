@@ -19176,6 +19176,44 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get pluginsPackageFieldsHint =>
       '图标、各语言标题与详细说明属于插件包内容，请在 plugin.json 里修改，或用内置的 @clab/plugin-dev MCP 服务来生成。';
+
+  @override
+  String get pluginsDetailRetry => '重试';
+
+  @override
+  String get pluginsDetailFailed => '详细说明读取失败。';
+
+  @override
+  String get pluginsDetailEmpty => '这个插件没有详细说明，也没有 README。';
+
+  @override
+  String get pluginsDetailReadmeFallback => '没有声明本地语言的详细说明，显示的是插件包里的 README。';
+
+  @override
+  String get pluginsDetailMetadataDiagnostic => '元数据诊断';
+
+  @override
+  String get pluginsDetailImageUnavailable => '预览图无法显示';
+
+  @override
+  String get pluginsEditorIconLabel => '图标';
+
+  @override
+  String get pluginsEditorIconHint => '插件包内的相对路径，例如 icon.svg';
+
+  @override
+  String get pluginsEditorDetailLabel => '详细说明';
+
+  @override
+  String get pluginsEditorDetailHint => '插件包内单图文档的相对路径，例如 docs/DETAIL.md';
+
+  @override
+  String get pluginsEditorIconInvalid =>
+      '图标必须是插件包内 .svg、.png、.jpg 或 .webp 文件的相对路径。';
+
+  @override
+  String get pluginsEditorDetailInvalid =>
+      '详细说明必须是插件包内 .md 或 .markdown 文件的相对路径。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).

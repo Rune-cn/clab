@@ -1,6 +1,8 @@
 import '../../../core/database/business_preferences.dart';
 import '../../../core/database/business_repository.dart';
 import '../../../core/models/conversation.dart';
+import '../../../core/models/plugin.dart';
+import '../../plugins/widgets/plugin_slot_host.dart';
 import '../../safe_launch/safe_launch.dart';
 import '../../safe_launch/safe_launch_page.dart';
 import '../../../core/providers/update_provider.dart';
@@ -1383,6 +1385,21 @@ class _HomePageState extends State<HomePage>
     );
   }
 
+  /// Places the home banner slot above [content]; the slot collapses to an
+  /// empty box when no enabled plugin of the current assistant declares it.
+  Widget _withHomeBanner(BuildContext context, Widget content) {
+    return Column(
+      children: [
+        PluginSlotHost(
+          slotId: PluginSlot.homeBanner,
+          assistantId: context.watch<AssistantProvider>().currentAssistantId,
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        ),
+        Expanded(child: content),
+      ],
+    );
+  }
+
   Widget _buildMobileBody(BuildContext context, ColorScheme cs) {
     final bottomContentPadding = _controller.inputBarHeight + 16;
     final topContentPadding = _chatTopOverlayInset(context) + 8;
@@ -1414,9 +1431,12 @@ class _HomePageState extends State<HomePage>
               ),
             ),
           );
-          return FadeTransition(
-            opacity: _controller.convoFade,
-            child: _wrapMessageJumpTransition(content),
+          return _withHomeBanner(
+            context,
+            FadeTransition(
+              opacity: _controller.convoFade,
+              child: _wrapMessageJumpTransition(content),
+            ),
           );
         },
       ),
@@ -1604,21 +1624,24 @@ class _HomePageState extends State<HomePage>
             )
           : null,
       backgroundImageActive: backgroundImageActive,
-      content: FadeTransition(
-        opacity: _controller.convoFade,
-        child: _wrapMessageJumpTransition(
-          KeyedSubtree(
-            key: ValueKey<String>(
-              _controller.currentConversation?.id ?? 'none',
-            ),
-            child: _buildMessageListView(
-              context,
-              fullWidth: fullWidth,
-              topContentPadding: topContentPadding,
-              bottomContentPadding: bottomContentPadding,
-              dividerPadding: const EdgeInsets.symmetric(
-                vertical: 8,
-                horizontal: 12,
+      content: _withHomeBanner(
+        context,
+        FadeTransition(
+          opacity: _controller.convoFade,
+          child: _wrapMessageJumpTransition(
+            KeyedSubtree(
+              key: ValueKey<String>(
+                _controller.currentConversation?.id ?? 'none',
+              ),
+              child: _buildMessageListView(
+                context,
+                fullWidth: fullWidth,
+                topContentPadding: topContentPadding,
+                bottomContentPadding: bottomContentPadding,
+                dividerPadding: const EdgeInsets.symmetric(
+                  vertical: 8,
+                  horizontal: 12,
+                ),
               ),
             ),
           ),

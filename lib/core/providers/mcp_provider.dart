@@ -7,7 +7,9 @@ import 'package:mcp_client/mcp_client.dart' as mcp;
 import '../database/business_preferences.dart';
 import '../services/mcp/clab_fetch/clab_fetch_server.dart';
 import '../services/mcp/clab_plugin_dev/clab_plugin_dev_server.dart';
+import '../services/mcp/plugin_tools/plugin_tools_server.dart';
 import '../services/mcp/mcp_oauth_service.dart';
+import '../services/plugin_store.dart';
 import '../services/mcp/stdio_command_resolver.dart';
 import '../services/mcp/workspace_stdio_transport.dart';
 import '../services/mcp/workspace_stdio_command.dart';
@@ -694,6 +696,7 @@ class McpProvider extends ChangeNotifier {
   static const List<({String id, String name})> builtinServerSpecs = [
     (id: 'clab_fetch', name: '@clab/fetch'),
     (id: 'clab_plugin_dev', name: '@clab/plugin-dev'),
+    (id: 'clab_plugin_tools', name: '@clab/plugin-tools'),
   ];
 
   /// Maps an id from an older export onto the id used today.
@@ -702,6 +705,9 @@ class McpProvider extends ChangeNotifier {
     if (lower == 'clab_fetch' || lower == 'kelivo_fetch') return 'clab_fetch';
     if (lower == 'clab_plugin_dev' || lower == 'kelivo_plugin_dev') {
       return 'clab_plugin_dev';
+    }
+    if (lower == 'clab_plugin_tools' || lower == 'kelivo_plugin_tools') {
+      return 'clab_plugin_tools';
     }
     return null;
   }
@@ -752,8 +758,14 @@ class McpProvider extends ChangeNotifier {
 
   /// Picks the engine that backs a built-in server.
   ClabInMemoryMcpEngine _createInMemoryEngine(McpServerConfig server) {
-    if (_normalizeBuiltinId(server.id) == 'clab_plugin_dev') {
+    final id = _normalizeBuiltinId(server.id);
+    if (id == 'clab_plugin_dev') {
       return PluginDevMcpServerEngine();
+    }
+    if (id == 'clab_plugin_tools') {
+      return PluginToolsServerEngine(
+        loadPlugins: () => PluginStore(preferences).getAll(),
+      );
     }
     return ClabFetchServerEngine();
   }
@@ -1005,7 +1017,9 @@ class McpProvider extends ChangeNotifier {
         // state the file carried when it named them.
         for (final spec in builtinServerSpecs) {
           final enabled = inMemoryEnabled[spec.id] ??
-              (spec.id == 'clab_fetch' && legacyInMemorySeen
+              (spec.id == 'clab_plugin_tools'
+                  ? false
+                  : spec.id == 'clab_fetch' && legacyInMemorySeen
                   ? legacyInMemoryEnabled
                   : true);
           next.add(

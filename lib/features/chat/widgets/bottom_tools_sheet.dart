@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/models/assistant.dart';
+import '../../../core/models/plugin.dart';
 import '../../../core/models/skills_binding.dart';
 import '../../../core/providers/assistant_provider.dart';
 import '../../../core/providers/instruction_injection_provider.dart';
@@ -22,6 +23,7 @@ import 'plugin_selection_sheet.dart';
 import '../../home/widgets/world_book_sheet.dart';
 import '../../instruction_injection/pages/instruction_injection_page.dart';
 import '../../plugins/pages/plugins_page.dart';
+import '../../plugins/widgets/plugin_slot_host.dart';
 import '../../world_book/pages/world_book_page.dart';
 import '../../model/widgets/ocr_prompt_sheet.dart';
 import '../../workspace/pages/skills_page.dart';
@@ -484,6 +486,11 @@ class _LearningAndClearSectionState extends State<_LearningAndClearSection> {
             widget.onClear?.call();
           },
           trailing: chevron,
+        ),
+        PluginSlotHost(
+          slotId: PluginSlot.composerDock,
+          assistantId: widget.assistantId,
+          padding: const EdgeInsets.only(top: 8),
         ),
       ],
     );

@@ -35404,6 +35404,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The icon, localized titles and detail documents are part of the package. Edit plugin.json or author the package with the @clab/plugin-dev MCP server.'**
   String get pluginsPackageFieldsHint;
+
+  /// No description provided for @pluginsDetailRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get pluginsDetailRetry;
+
+  /// No description provided for @pluginsDetailFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The detail document could not be read.'**
+  String get pluginsDetailFailed;
+
+  /// No description provided for @pluginsDetailEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'This plugin ships no detail document or README.'**
+  String get pluginsDetailEmpty;
+
+  /// No description provided for @pluginsDetailReadmeFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'No localized detail document is declared, so the package README is shown.'**
+  String get pluginsDetailReadmeFallback;
+
+  /// No description provided for @pluginsDetailMetadataDiagnostic.
+  ///
+  /// In en, this message translates to:
+  /// **'Metadata diagnostic'**
+  String get pluginsDetailMetadataDiagnostic;
+
+  /// No description provided for @pluginsDetailImageUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview image unavailable'**
+  String get pluginsDetailImageUnavailable;
+
+  /// No description provided for @pluginsEditorIconLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Icon'**
+  String get pluginsEditorIconLabel;
+
+  /// No description provided for @pluginsEditorIconHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Package-relative path to the exported artwork, for example icon.svg'**
+  String get pluginsEditorIconHint;
+
+  /// No description provided for @pluginsEditorDetailLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Detail document'**
+  String get pluginsEditorDetailLabel;
+
+  /// No description provided for @pluginsEditorDetailHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Package-relative path to the single-image document, for example docs/DETAIL.md'**
+  String get pluginsEditorDetailHint;
+
+  /// No description provided for @pluginsEditorIconInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'The icon must be a relative path to an .svg, .png, .jpg or .webp file inside the package.'**
+  String get pluginsEditorIconInvalid;
+
+  /// No description provided for @pluginsEditorDetailInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'The detail document must be a relative path to an .md or .markdown file inside the package.'**
+  String get pluginsEditorDetailInvalid;
 }
 
 class _AppLocalizationsDelegate

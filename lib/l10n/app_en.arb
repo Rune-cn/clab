@@ -26293,5 +26293,17 @@
   "pluginsExportTooltip": "Export plugin",
   "pluginsExportSuccess": "Plugin exported",
   "pluginsSectionDetail": "About",
-  "pluginsPackageFieldsHint": "The icon, localized titles and detail documents are part of the package. Edit plugin.json or author the package with the @clab/plugin-dev MCP server."
+  "pluginsPackageFieldsHint": "The icon, localized titles and detail documents are part of the package. Edit plugin.json or author the package with the @clab/plugin-dev MCP server.",
+  "pluginsDetailRetry": "Retry",
+  "pluginsDetailFailed": "The detail document could not be read.",
+  "pluginsDetailEmpty": "This plugin ships no detail document or README.",
+  "pluginsDetailReadmeFallback": "No localized detail document is declared, so the package README is shown.",
+  "pluginsDetailMetadataDiagnostic": "Metadata diagnostic",
+  "pluginsDetailImageUnavailable": "Preview image unavailable",
+  "pluginsEditorIconLabel": "Icon",
+  "pluginsEditorIconHint": "Package-relative path to the exported artwork, for example icon.svg",
+  "pluginsEditorDetailLabel": "Detail document",
+  "pluginsEditorDetailHint": "Package-relative path to the single-image document, for example docs/DETAIL.md",
+  "pluginsEditorIconInvalid": "The icon must be a relative path to an .svg, .png, .jpg or .webp file inside the package.",
+  "pluginsEditorDetailInvalid": "The detail document must be a relative path to an .md or .markdown file inside the package."
 }

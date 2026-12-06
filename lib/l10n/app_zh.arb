@@ -7193,5 +7193,17 @@
   "pluginsExportTooltip": "导出插件",
   "pluginsExportSuccess": "插件已导出",
   "pluginsSectionDetail": "详细说明",
-  "pluginsPackageFieldsHint": "图标、各语言标题与详细说明属于插件包内容，请在 plugin.json 里修改，或用内置的 @clab/plugin-dev MCP 服务来生成。"
+  "pluginsPackageFieldsHint": "图标、各语言标题与详细说明属于插件包内容，请在 plugin.json 里修改，或用内置的 @clab/plugin-dev MCP 服务来生成。",
+  "pluginsDetailRetry": "重试",
+  "pluginsDetailFailed": "详细说明读取失败。",
+  "pluginsDetailEmpty": "这个插件没有详细说明，也没有 README。",
+  "pluginsDetailReadmeFallback": "没有声明本地语言的详细说明，显示的是插件包里的 README。",
+  "pluginsDetailMetadataDiagnostic": "元数据诊断",
+  "pluginsDetailImageUnavailable": "预览图无法显示",
+  "pluginsEditorIconLabel": "图标",
+  "pluginsEditorIconHint": "插件包内的相对路径，例如 icon.svg",
+  "pluginsEditorDetailLabel": "详细说明",
+  "pluginsEditorDetailHint": "插件包内单图文档的相对路径，例如 docs/DETAIL.md",
+  "pluginsEditorIconInvalid": "图标必须是插件包内 .svg、.png、.jpg 或 .webp 文件的相对路径。",
+  "pluginsEditorDetailInvalid": "详细说明必须是插件包内 .md 或 .markdown 文件的相对路径。"
 }

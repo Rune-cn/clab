@@ -104,7 +104,7 @@ class PluginProvider with ChangeNotifier {
     final record = PluginRecord(
       manifest: bundle.manifest,
       script: bundle.script,
-      enabled: existing?.enabled ?? true,
+      enabled: existing?.enabled ?? !bundle.manifest.disabledByDefault,
       granted: existing?.granted ?? const <PluginPermission>{},
       values: existing?.values ?? const <String, Object?>{},
     );

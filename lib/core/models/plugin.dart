@@ -111,6 +111,148 @@ class PluginLocale {
   );
 }
 
+/// Icon payload: inline SVG markup, or base64 bytes for raster formats.
+enum PluginIconKind { none, svg, png, jpeg, webp }
+
+class PluginIconData {
+  const PluginIconData(this.kind, this.payload);
+
+  static const PluginIconData empty = PluginIconData(PluginIconKind.none, '');
+
+  final PluginIconKind kind;
+  final String payload;
+
+  bool get isEmpty => kind == PluginIconKind.none || payload.trim().isEmpty;
+
+  Map<String, dynamic> toJson() => {'kind': kind.name, 'payload': payload};
+
+  static PluginIconData fromJson(Object? raw) {
+    if (raw is! Map) return empty;
+    final kind = PluginIconKind.values.firstWhere(
+      (e) => e.name == raw['kind'],
+      orElse: () => PluginIconKind.none,
+    );
+    return PluginIconData(kind, raw['payload']?.toString() ?? '');
+  }
+}
+
+/// One localized detail document, already resolved to its body and image.
+class PluginDetail {
+  const PluginDetail({
+    this.path = '',
+    this.body = '',
+    this.imageAlt = '',
+    this.image = PluginIconData.empty,
+    this.error = '',
+  });
+
+  final String path;
+  final String body;
+  final String imageAlt;
+  final PluginIconData image;
+
+  /// Non-empty when a declared document could not be read.
+  final String error;
+
+  bool get isEmpty => body.trim().isEmpty && error.isEmpty;
+
+  Map<String, dynamic> toJson() => {
+    if (path.isNotEmpty) 'path': path,
+    if (body.isNotEmpty) 'body': body,
+    if (imageAlt.isNotEmpty) 'imageAlt': imageAlt,
+    if (!image.isEmpty) 'image': image.toJson(),
+    if (error.isNotEmpty) 'error': error,
+  };
+
+  static PluginDetail fromJson(Object? raw) {
+    if (raw is! Map) return const PluginDetail();
+    return PluginDetail(
+      path: raw['path']?.toString() ?? '',
+      body: raw['body']?.toString() ?? '',
+      imageAlt: raw['imageAlt']?.toString() ?? '',
+      image: PluginIconData.fromJson(raw['image']),
+      error: raw['error']?.toString() ?? '',
+    );
+  }
+}
+
+/// A tool the plugin adds to the model, mirroring a Harness plugin's ctx.tools.
+class PluginTool {
+  const PluginTool({
+    required this.name,
+    this.description = '',
+    this.parameters = const <String, Object?>{},
+    this.handler = '',
+  });
+
+  final String name;
+  final String description;
+  final Map<String, Object?> parameters;
+
+  /// Lua function in the entry script; defaults to [name] when empty.
+  final String handler;
+
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    if (description.isNotEmpty) 'description': description,
+    if (parameters.isNotEmpty) 'parameters': parameters,
+    if (handler.isNotEmpty) 'handler': handler,
+  };
+
+  static PluginTool? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final name = raw['name']?.toString().trim() ?? '';
+    if (name.isEmpty) return null;
+    final params = raw['parameters'];
+    return PluginTool(
+      name: name,
+      description: raw['description']?.toString() ?? '',
+      parameters: params is Map
+          ? params.map((key, value) => MapEntry(key.toString(), value))
+          : const <String, Object?>{},
+      handler: raw['handler']?.toString() ?? '',
+    );
+  }
+}
+
+/// A place in the app where a plugin can contribute UI, mirroring a Harness slot.
+class PluginSlot {
+  const PluginSlot({required this.id, this.text = '', this.icon = ''});
+
+  static const String composerDock = 'conversation.composer.dock';
+  static const String messageFooter = 'conversation.message.footer';
+  static const String homeBanner = 'home.banner';
+
+  static const List<String> known = <String>[
+    composerDock,
+    messageFooter,
+    homeBanner,
+  ];
+
+  final String id;
+
+  /// Static label, or a Lua expression handled by the plugin script.
+  final String text;
+  final String icon;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    if (text.isNotEmpty) 'text': text,
+    if (icon.isNotEmpty) 'icon': icon,
+  };
+
+  static PluginSlot? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final id = raw['id']?.toString().trim() ?? '';
+    if (id.isEmpty) return null;
+    return PluginSlot(
+      id: id,
+      text: raw['text']?.toString() ?? '',
+      icon: raw['icon']?.toString() ?? '',
+    );
+  }
+}
+
 class PluginManifest {
   const PluginManifest({
     required this.id,
@@ -127,6 +269,14 @@ class PluginManifest {
     this.iconSvg = '',
     this.docs = const <String, String>{},
     this.previews = const <String, String>{},
+    this.iconData = PluginIconData.empty,
+    this.readme = '',
+    this.files = const <String>[],
+    this.warnings = const <String>[],
+    this.details = const <String, PluginDetail>{},
+    this.tools = const <PluginTool>[],
+    this.slots = const <PluginSlot>[],
+    this.disabledByDefault = false,
   });
 
   static const int schemaVersion = 2;
@@ -154,37 +304,66 @@ class PluginManifest {
   /// Preview illustration markup keyed by language code.
   final Map<String, String> previews;
 
+  /// Package icon as delivered (SVG markup or base64 raster). Wins over [iconSvg].
+  final PluginIconData iconData;
+
+  /// Package README, the fallback body for the detail page.
+  final String readme;
+
+  /// Paths the package declares in its files list.
+  final List<String> files;
+
+  /// Non-fatal metadata problems, shown on the plugin page.
+  final List<String> warnings;
+
+  /// Localized detail documents keyed by language code.
+  final Map<String, PluginDetail> details;
+
+  /// Tools this plugin adds to the model.
+  final List<PluginTool> tools;
+
+  /// Places in the app this plugin contributes UI to.
+  final List<PluginSlot> slots;
+
+  /// Rows a bundle ships disabled, like a Harness patch row.
+  final bool disabledByDefault;
+
   bool allows(PluginPermission permission) => permissions.contains(permission);
 
   bool get isScriptable => entry.trim().isNotEmpty;
 
-  static String _pick(Map<String, String> source, String? languageCode) {
-    if (source.isEmpty) return '';
-    final lang = (languageCode ?? '').trim().toLowerCase();
-    if (lang.isNotEmpty) {
-      final exact = source[lang];
-      if (exact != null && exact.isNotEmpty) return exact;
-      final base = lang.split(RegExp('[-_]')).first;
-      final primary = source[base];
-      if (primary != null && primary.isNotEmpty) return primary;
+  /// Language fallback chain: the exact tag, its base language, then English.
+  static List<String> languageChain(String? languageCode) {
+    final out = <String>[];
+    void push(String value) {
+      final key = value.trim().toLowerCase();
+      if (key.isNotEmpty && !out.contains(key)) out.add(key);
     }
-    final fallback = source['en'];
-    if (fallback != null && fallback.isNotEmpty) return fallback;
+
+    final raw = (languageCode ?? '').trim();
+    if (raw.isNotEmpty) {
+      push(raw);
+      push(raw.replaceAll('_', '-'));
+      push(raw.replaceAll('-', '_'));
+      push(raw.split(RegExp('[-_]')).first);
+    }
+    push('en');
+    return out;
+  }
+
+  static String _pick(Map<String, String> source, String? languageCode) {
+    for (final key in languageChain(languageCode)) {
+      final value = source[key];
+      if (value != null && value.isNotEmpty) return value;
+    }
     return source.values.firstWhere((e) => e.isNotEmpty, orElse: () => '');
   }
 
   PluginLocale localeFor(String? languageCode) {
-    if (locales.isEmpty) return const PluginLocale();
-    final lang = (languageCode ?? '').trim().toLowerCase();
-    if (lang.isNotEmpty) {
-      final exact = locales[lang];
-      if (exact != null && !exact.isEmpty) return exact;
-      final base = lang.split(RegExp('[-_]')).first;
-      final primary = locales[base];
-      if (primary != null && !primary.isEmpty) return primary;
+    for (final key in languageChain(languageCode)) {
+      final locale = locales[key];
+      if (locale != null && !locale.isEmpty) return locale;
     }
-    final fallback = locales['en'];
-    if (fallback != null && !fallback.isEmpty) return fallback;
     return const PluginLocale();
   }
 
@@ -200,6 +379,35 @@ class PluginManifest {
 
   String detailFor(String? languageCode) => _pick(docs, languageCode);
 
+  /// Detail document for [languageCode], falling back to the README when no
+  /// locale in the chain declares one (a Harness bundle does the same).
+  PluginDetail detailDocFor(String? languageCode) {
+    for (final key in languageChain(languageCode)) {
+      final doc = details[key];
+      if (doc != null && !doc.isEmpty) return doc;
+    }
+    if (readme.trim().isNotEmpty) {
+      return PluginDetail(path: 'README.md', body: readme);
+    }
+    return const PluginDetail();
+  }
+
+  String? detailPathFor(String? languageCode) {
+    for (final key in languageChain(languageCode)) {
+      final locale = locales[key];
+      if (locale != null && locale.detail.isNotEmpty) return locale.detail;
+    }
+    return null;
+  }
+
+  /// Icon to paint: the delivered package icon first, inline SVG second.
+  PluginIconData get resolvedIcon =>
+      iconData.isEmpty && iconSvg.trim().isEmpty
+      ? PluginIconData.empty
+      : (iconData.isEmpty
+            ? PluginIconData(PluginIconKind.svg, iconSvg)
+            : iconData);
+
   String previewFor(String? languageCode) => _pick(previews, languageCode);
 
   /// First image reference in the detail document: (alt, source).
@@ -207,6 +415,48 @@ class PluginManifest {
     final match = RegExp(r'!\[([^\]]*)\]\(([^)\s]+)').firstMatch(detail);
     if (match == null) return null;
     return (alt: match.group(1) ?? '', source: match.group(2) ?? '');
+  }
+
+  static List<String> _stringList(Object? raw) {
+    final out = <String>[];
+    if (raw is! List) return out;
+    for (final entry in raw) {
+      final value = entry?.toString().trim() ?? '';
+      if (value.isNotEmpty) out.add(value);
+    }
+    return out;
+  }
+
+  static Map<String, PluginDetail> _detailMap(Object? raw) {
+    final out = <String, PluginDetail>{};
+    if (raw is! Map) return out;
+    raw.forEach((key, value) {
+      final lang = key.toString().trim().toLowerCase();
+      if (lang.isEmpty) return;
+      final detail = PluginDetail.fromJson(value);
+      if (!detail.isEmpty) out[lang] = detail;
+    });
+    return out;
+  }
+
+  static List<PluginTool> _toolList(Object? raw) {
+    final out = <PluginTool>[];
+    if (raw is! List) return out;
+    for (final entry in raw) {
+      final tool = PluginTool.fromJson(entry);
+      if (tool != null) out.add(tool);
+    }
+    return out;
+  }
+
+  static List<PluginSlot> _slotList(Object? raw) {
+    final out = <PluginSlot>[];
+    if (raw is! List) return out;
+    for (final entry in raw) {
+      final slot = PluginSlot.fromJson(entry);
+      if (slot != null) out.add(slot);
+    }
+    return out;
   }
 
   PluginManifest copyWith({
@@ -221,6 +471,14 @@ class PluginManifest {
     Map<String, PluginLocale>? locales,
     Map<String, String>? docs,
     Map<String, String>? previews,
+    PluginIconData? iconData,
+    String? readme,
+    List<String>? files,
+    List<String>? warnings,
+    Map<String, PluginDetail>? details,
+    List<PluginTool>? tools,
+    List<PluginSlot>? slots,
+    bool? disabledByDefault,
   }) => PluginManifest(
     id: id,
     name: name ?? this.name,
@@ -236,6 +494,14 @@ class PluginManifest {
     locales: locales ?? this.locales,
     docs: docs ?? this.docs,
     previews: previews ?? this.previews,
+    iconData: iconData ?? this.iconData,
+    readme: readme ?? this.readme,
+    files: files ?? this.files,
+    warnings: warnings ?? this.warnings,
+    details: details ?? this.details,
+    tools: tools ?? this.tools,
+    slots: slots ?? this.slots,
+    disabledByDefault: disabledByDefault ?? this.disabledByDefault,
   );
 
   Map<String, dynamic> toJson() => {
@@ -256,6 +522,15 @@ class PluginManifest {
     if (iconSvg.isNotEmpty) 'iconSvg': iconSvg,
     if (docs.isNotEmpty) 'docs': docs,
     if (previews.isNotEmpty) 'previews': previews,
+    if (!iconData.isEmpty) 'iconData': iconData.toJson(),
+    if (readme.isNotEmpty) 'readme': readme,
+    if (files.isNotEmpty) 'files': files,
+    if (warnings.isNotEmpty) 'warnings': warnings,
+    if (details.isNotEmpty)
+      'details': details.map((key, value) => MapEntry(key, value.toJson())),
+    if (tools.isNotEmpty) 'tools': tools.map((e) => e.toJson()).toList(),
+    if (slots.isNotEmpty) 'slots': slots.map((e) => e.toJson()).toList(),
+    if (disabledByDefault) 'disabledByDefault': true,
   };
 
   static PluginManifest? fromJson(Map<String, dynamic> json) {
@@ -332,6 +607,16 @@ class PluginManifest {
       iconSvg: (json['iconSvg'] as String?) ?? '',
       docs: stringMap(json['docs']),
       previews: stringMap(json['previews']),
+      iconData: PluginIconData.fromJson(
+        json['iconData'] ?? (json['icon'] is Map ? json['icon'] : null),
+      ),
+      readme: (json['readme'] as String?) ?? '',
+      files: _stringList(json['files']),
+      warnings: _stringList(json['warnings']),
+      details: _detailMap(json['details']),
+      tools: _toolList(json['tools']),
+      slots: _slotList(json['slots']),
+      disabledByDefault: json['disabledByDefault'] == true,
     );
   }
 }

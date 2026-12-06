@@ -20777,4 +20777,46 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get pluginsPackageFieldsHint =>
       'The icon, localized titles and detail documents are part of the package. Edit plugin.json or author the package with the @clab/plugin-dev MCP server.';
+
+  @override
+  String get pluginsDetailRetry => 'Retry';
+
+  @override
+  String get pluginsDetailFailed => 'The detail document could not be read.';
+
+  @override
+  String get pluginsDetailEmpty =>
+      'This plugin ships no detail document or README.';
+
+  @override
+  String get pluginsDetailReadmeFallback =>
+      'No localized detail document is declared, so the package README is shown.';
+
+  @override
+  String get pluginsDetailMetadataDiagnostic => 'Metadata diagnostic';
+
+  @override
+  String get pluginsDetailImageUnavailable => 'Preview image unavailable';
+
+  @override
+  String get pluginsEditorIconLabel => 'Icon';
+
+  @override
+  String get pluginsEditorIconHint =>
+      'Package-relative path to the exported artwork, for example icon.svg';
+
+  @override
+  String get pluginsEditorDetailLabel => 'Detail document';
+
+  @override
+  String get pluginsEditorDetailHint =>
+      'Package-relative path to the single-image document, for example docs/DETAIL.md';
+
+  @override
+  String get pluginsEditorIconInvalid =>
+      'The icon must be a relative path to an .svg, .png, .jpg or .webp file inside the package.';
+
+  @override
+  String get pluginsEditorDetailInvalid =>
+      'The detail document must be a relative path to an .md or .markdown file inside the package.';
 }

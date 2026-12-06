@@ -11,6 +11,7 @@ import 'package:Kelivo/features/intelligent_ui/host/ui_generation_state.dart';
 import 'package:markstream/markstream_core.dart' show SourceSpan;
 import 'package:markstream/markstream.dart' show SelectableSpanAdapter;
 import 'tool_permission_widgets.dart';
+import '../../plugins/widgets/plugin_slot_host.dart';
 import '../../provider/widgets/oauth_message_recovery.dart';
 import 'response_truncation_notice.dart';
 import 'dart:async';
@@ -108,6 +109,7 @@ import 'timeline_projection.dart';
 import 'incremental_timeline_projection.dart';
 import 'viewport_block_list.dart';
 import '../../../core/models/message_part_snapshot.dart';
+import '../../../core/models/plugin.dart';
 import 'select_copy_sheet.dart';
 import 'timeline_visibility.dart';
 import '../../../shared/markdown/tool_result_images.dart'
@@ -4391,6 +4393,14 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
                       ),
                     ),
             ),
+            if (!widget.message.isStreaming)
+              Padding(
+                padding: contentInsets,
+                child: PluginSlotHost(
+                  slotId: PluginSlot.messageFooter,
+                  assistantId: assistant?.id,
+                ),
+              ),
             if (!widget.message.isStreaming &&
                 widget.suggestions.isNotEmpty &&
                 widget.onSuggestionTap != null) ...[

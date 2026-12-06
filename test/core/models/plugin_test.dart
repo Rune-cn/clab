@@ -103,4 +103,18 @@ void main() {
     expect(PluginBundle.decode('[1,2,3]'), isNull);
     expect(PluginBundle.decode('{"script":"x"}'), isNull);
   });
+
+  test('a packaged icon survives the manifest round trip', () {
+    const manifest = PluginManifest(
+      id: 'demo.icon',
+      name: 'Demo',
+      iconData: PluginIconData(PluginIconKind.svg, '<svg/>'),
+    );
+    final json = manifest.toJson();
+    expect(json['icon'], isA<String>());
+    final decoded = PluginManifest.fromJson(json)!;
+    expect(decoded.iconData.kind, PluginIconKind.svg);
+    expect(decoded.iconData.payload, '<svg/>');
+    expect(PluginBundle.decode('{"script":"x"}'), isNull);
+  });
 }

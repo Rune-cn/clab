@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../models/plugin.dart';
+import '../plugins/plugin_bundle_codec.dart';
 import 'json_blob_store.dart';
 
 class PluginStore extends JsonBlobStore<PluginRecord> {
@@ -20,9 +21,36 @@ class PluginStore extends JsonBlobStore<PluginRecord> {
 
   @override
   PluginRecord decodeItem(Map<String, dynamic> json) {
-    final record = PluginRecord.fromJson(json);
+    final iconData = _storedIconData(json);
+    final record = PluginRecord.fromJson(_sanitizeIcon(json));
     if (record == null) throw const FormatException('plugin_record_invalid');
-    return record;
+    // Older records kept iconSvg/docs/previews as flat fields; fold the detail
+    // documents into the model the UI and the bundle codec now share, and lift
+    // a package icon that was stored as a map back into iconData.
+    final manifest = iconData.isEmpty
+        ? record.manifest
+        : record.manifest.copyWith(iconData: iconData);
+    return record.copyWith(manifest: PluginBundleCodec.migrateManifest(manifest));
+  }
+
+  static PluginIconData _storedIconData(Map<String, dynamic> json) {
+    final rawManifest = json['manifest'];
+    if (rawManifest is! Map) return PluginIconData.empty;
+    return PluginIconData.fromJson(rawManifest['icon']);
+  }
+
+  /// [PluginRecord.fromJson] hands "icon" straight to the manifest parser, which
+  /// only accepts the icon name string; a packaged icon map is removed here and
+  /// re-applied by [decodeItem].
+  static Map<String, dynamic> _sanitizeIcon(Map<String, dynamic> json) {
+    final rawManifest = json['manifest'];
+    if (rawManifest is! Map) return json;
+    final manifest = rawManifest.cast<String, dynamic>();
+    if (manifest['icon'] is! Map) return json;
+    return <String, dynamic>{
+      ...json,
+      'manifest': <String, dynamic>{...manifest}..remove('icon'),
+    };
   }
 
   @override
