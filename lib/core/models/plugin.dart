@@ -643,6 +643,19 @@ class PluginRecord {
   final Set<PluginPermission> granted;
   final Map<String, Object?> values;
 
+  /// Whether the package ships a JavaScript entry that only the workspace
+  /// node host can run. Lua packages report false even when they also carry an
+  /// index.js for documentation.
+  bool get runsInNodeHost =>
+      files.keys.any(_isJavaScriptPath) || _isJavaScriptPath(manifest.entry);
+
+  static bool _isJavaScriptPath(String path) {
+    final lower = path.toLowerCase();
+    return lower.endsWith('.js') ||
+        lower.endsWith('.mjs') ||
+        lower.endsWith('.cjs');
+  }
+
   Object? valueFor(String key) {
     if (values.containsKey(key)) return values[key];
     for (final field in manifest.settings) {

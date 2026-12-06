@@ -35626,6 +35626,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Done'**
   String get nodeRuntimePhaseDone;
+
+  /// Title of the banner shown when enabled JavaScript plugins cannot run because the workspace Node runtime is not installed.
+  ///
+  /// In en, this message translates to:
+  /// **'JS plugins need the Node runtime'**
+  String get pluginsHostRuntimeTitle;
+
+  /// Body of the banner shown when enabled JavaScript plugins cannot run because the workspace Node runtime is not installed.
+  ///
+  /// In en, this message translates to:
+  /// **'Install the workspace Node runtime under Workspace - Environment, then JS plugins can run.'**
+  String get pluginsHostRuntimeBody;
+
+  /// Title of the banner shown when JavaScript plugins are enabled but the node host MCP server is disabled.
+  ///
+  /// In en, this message translates to:
+  /// **'@clab/node-host is turned off'**
+  String get pluginsHostServerTitle;
+
+  /// Body of the banner shown when JavaScript plugins are enabled but the node host MCP server is disabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable the @clab/node-host server in MCP settings so JS plugins can run.'**
+  String get pluginsHostServerBody;
 }
 
 class _AppLocalizationsDelegate

@@ -5,6 +5,8 @@ import '../../../core/providers/plugin_provider.dart';
 import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
 import '../plugin_add_actions.dart';
+import '../widgets/plugin_host_status_card.dart';
+
 import '../widgets/plugin_list_view.dart';
 import 'plugin_market_page.dart';
 
@@ -90,7 +92,13 @@ class _PluginsPageState extends State<PluginsPage> {
           const SizedBox(width: 6),
         ],
       ),
-      body: const PluginListView(),
+      body: const Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PluginHostStatusCard(),
+          Expanded(child: PluginListView()),
+        ],
+      ),
     );
   }
 }

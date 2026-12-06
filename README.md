@@ -106,6 +106,7 @@ Linux uses the system player for video playback. Install `ffmpeg` for video cove
 - **Long-term memory**: with auto-organize turned on, a background pipeline decides after each conversation what is worth remembering, then extracts, deduplicates and merges it into four types: identity, workflow, voice and instructions. Memories can be global or limited to one assistant. You can browse, edit and archive every memory, maintain a structured user profile, and inspect each background run step by step. Injected memories stay stable so prompt caching keeps working.
 - **World books**: entries triggered by keywords or regular expressions, injected at a configurable position, role and depth.
 - **Instruction injection**: reusable prompt cards, such as the built-in Learning Mode, applied before you send a message.
+- **Plugins**: installable packages that add prompt fragments, host I/O, MCP tools and UI slots to the assistants you enable them for. Lua packages run in a sandbox, JavaScript packages run in the workspace Node host; [docs/plugins.md](docs/plugins.md) explains how to write one.
 - **Conversation tools**: context compression into a new chat, branches, response versions, temporary chats that are never saved, follow-up suggestions, and a per-chat model and system prompt. The descriptions of built-in tools can also be edited.
 
 ### 🔍 Search, Voice and Vision

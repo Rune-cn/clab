@@ -7230,5 +7230,9 @@
   "nodeRuntimePhaseVerifying": "校验中…",
   "nodeRuntimePhaseExtracting": "解压中…",
   "nodeRuntimePhaseHost": "安装插件宿主…",
-  "nodeRuntimePhaseDone": "完成"
+  "nodeRuntimePhaseDone": "完成",
+  "pluginsHostRuntimeTitle": "JS 插件需要 Node 运行时",
+  "pluginsHostRuntimeBody": "先在工作区 - 环境里安装 Node 运行时，JS 插件才能运行。",
+  "pluginsHostServerTitle": "@clab/node-host 未启用",
+  "pluginsHostServerBody": "在 MCP 设置里启用 @clab/node-host，JS 插件才能运行。"
 }

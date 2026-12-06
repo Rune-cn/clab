@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../../core/providers/plugin_provider.dart';
 import '../../features/plugins/pages/plugin_market_page.dart';
 import '../../features/plugins/plugin_add_actions.dart';
+import '../../features/plugins/widgets/plugin_host_status_card.dart';
+
 import '../../features/plugins/widgets/plugin_list_view.dart';
 import '../../icons/lucide_adapter.dart';
 import '../../l10n/app_localizations.dart';
@@ -96,6 +98,7 @@ class _DesktopPluginsPaneState extends State<DesktopPluginsPane> {
                 ),
               ),
               const SizedBox(height: 4),
+              const PluginHostStatusCard(),
               const Expanded(child: PluginListView()),
             ],
           ),

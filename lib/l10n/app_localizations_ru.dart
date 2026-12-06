@@ -20899,4 +20899,18 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get nodeRuntimePhaseDone => 'Done';
+
+  @override
+  String get pluginsHostRuntimeTitle => 'JS plugins need the Node runtime';
+
+  @override
+  String get pluginsHostRuntimeBody =>
+      'Install the workspace Node runtime under Workspace - Environment, then JS plugins can run.';
+
+  @override
+  String get pluginsHostServerTitle => '@clab/node-host is turned off';
+
+  @override
+  String get pluginsHostServerBody =>
+      'Enable the @clab/node-host server in MCP settings so JS plugins can run.';
 }

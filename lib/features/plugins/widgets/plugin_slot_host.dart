@@ -51,7 +51,11 @@ class _PluginSlotHostState extends State<PluginSlotHost> {
     if (provider == null) return null;
     final server = provider.getById(PluginHostBridge.defaultServerId);
     if (server == null || !server.enabled) return null;
-    final key = '${widget.slotId}\u0000${widget.assistantId ?? ''}';
+    final key = [
+      widget.slotId,
+      widget.assistantId ?? '',
+      _hostSignature(context.read<PluginProvider>()),
+    ].join('\u0000');
     if (_hostKey == key && _hostSlots != null) return _hostSlots;
     _hostKey = key;
     _hostSlots = PluginHostBridge(provider: provider).slots(
@@ -59,6 +63,20 @@ class _PluginSlotHostState extends State<PluginSlotHost> {
       assistantId: widget.assistantId ?? '',
     );
     return _hostSlots;
+  }
+
+  /// Enabled plugins and their settings decide what the host answers, so a
+  /// change there must drop the cached slot list.
+  String _hostSignature(PluginProvider plugins) {
+    return plugins.items
+        .where((record) => record.enabled)
+        .map((record) {
+          final values = record.values.entries
+              .map((entry) => '${entry.key}=${entry.value}')
+              .join('&');
+          return '${record.manifest.id}:$values';
+        })
+        .join(',');
   }
 
   @override

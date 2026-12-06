@@ -117,4 +117,24 @@ void main() {
     expect(decoded.iconData.payload, '<svg/>');
     expect(PluginBundle.decode('{"script":"x"}'), isNull);
   });
+
+  test('runsInNodeHost follows the JavaScript entry', () {
+    const jsEntry = PluginRecord(
+      manifest: PluginManifest(id: 'demo.js', name: 'Demo', entry: 'index.js'),
+      script: '',
+    );
+    const luaEntry = PluginRecord(
+      manifest: PluginManifest(id: 'demo.lua', name: 'Demo', entry: 'main.lua'),
+      script: '',
+      files: <String, String>{'README.md': 'docs'},
+    );
+    const packagedJs = PluginRecord(
+      manifest: PluginManifest(id: 'demo.pkg', name: 'Demo'),
+      script: '',
+      files: <String, String>{'main.lua': '', 'build/index.mjs': 'export {};'},
+    );
+    expect(jsEntry.runsInNodeHost, isTrue);
+    expect(luaEntry.runsInNodeHost, isFalse);
+    expect(packagedJs.runsInNodeHost, isTrue);
+  });
 }

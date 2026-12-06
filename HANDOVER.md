@@ -530,6 +530,35 @@ DSH 插件本体是 cordis 包（JS），Android 上没有 Node 就永远跑不�
 - `plugin_scaffold` 生成的 `index.js` 以前只导出 `apply` 和一棵普通函数对象，从不接触 ctx；现在改成演示真实宿主 API：`ctx.prompt.append`（常驻片段）、`ctx.prompt.register((request) => …)`（按 request.userText 求值）、`ctx.slot.register('conversation.composer.dock', {text, order})`、`ctx.tool('echo', {description, properties}, async (args) => …)`（读取 `config.greeting`）、以及 `ctx.effect(() => {})` 的清理钩子。
 - 脚手架 README 的包结构里 `index.js` 一行改为「the @clab/node-host entry (prompt fragments, slot rows, tools)」，并新增第 3 步：先在工作区 - 环境里装 Node 运行时，再在 MCP 里启用 `@clab/node-host`，index.js 才会真正执行。
 - 只有 `with_tool: true` 的包才会带 index.js（Lua 入口 main.lua 仍由应用内 Lua 运行时执行）；`clab_plugin_dev_server_test.dart` 10 条全部通过。
+
+### 1.17 插件收尾完善：宿主状态提示、作者指南、插槽缓存失效（2026-12-06）
+
+§1.16.5 里「宿主没装时界面没有提示」是唯一一条会让用户以为插件坏了的静默失败，这一轮把它和其它两处毛刺一起补上。
+
+#### 1.17.1 宿主状态提示卡
+
+- 新文件 `lib/features/plugins/widgets/plugin_host_status_card.dart`：当**有启用的 JS 包**（`PluginRecord.runsInNodeHost` 为真）时，按顺序判定两种失败并各给一条横幅，两者都正常则渲染 `SizedBox.shrink()`。
+  - `@clab/node-host` 未启用（`McpProvider.getById(PluginHostBridge.defaultServerId)?.enabled != true`）→ 「@clab/node-host 未启用」。
+  - 运行时未就绪（`NodeRuntimeService().status()` 的 `ready` 为假，异常也按未就绪处理）→ 「JS 插件需要 Node 运行时」，并提示去工作区 - 环境安装。
+- 探测按 `'<jsCount>|<serverOn>'` 签名去重，签名不变不重复读文件系统；探测返回时签名已变则丢弃结果并重新排队。
+- `PluginRecord.runsInNodeHost` 判定：`files` 里任一 `.js/.mjs/.cjs`，或 manifest `entry` 以这三种结尾（`lib/core/models/plugin.dart`，随 `_isJavaScriptPath` 私有静态方法）。
+- 挂载点：`PluginsPage` 的 body 改成 `Column[PluginHostStatusCard, Expanded(PluginListView)]`；`DesktopPluginsPane` 在标题行与列表之间插同一张卡。
+- l10n 新增 4 个 key（`pluginsHostRuntimeTitle/Body`、`pluginsHostServerTitle/Body`，en + zh，其余语言回落英文）。
+
+#### 1.17.2 插槽缓存按插件状态失效
+
+- `plugin_slot_host.dart` 原来的宿主槽缓存键只有 `slotId + assistantId`，用户在详情页改设置或开关插件后仍显示旧文案。现在键里追加 `_hostSignature`：启用插件的 `id` 与 `values` 全量拼接，任一变化即重新往返一次 `slots_list`。
+
+#### 1.17.3 作者指南 docs/plugins.md
+
+- 新增 `docs/plugins.md`（12 节）：两个运行时、包结构、`package.json` 与 `plugin.json` 字段、设置字段类型表、本地化与详情文档规范（含 256 KiB / 1 MiB / 5 MiB 与「恰好一行图片」）、Lua `on_request` 契约与两趟 I/O、JS 宿主 `apply(ctx, config)` API、权限与 `allowedHosts`、启用粒度、分发与 registry 索引格式、诊断错误码表、关键文件索引、本地验证步骤。
+- README.md 与 README_ZH_CN.md 在「指令注入」之后各加一条插件说明并链到该文档。
+- 文档里如实记录了两处限制：`params` 只解析未生效；宿主 slot 只支持文本（可选两个字符的字形），不是 DSH 的组件工厂。
+
+#### 1.17.4 验收
+
+- `dart analyze --fatal-infos lib test` → `No issues found!`。
+- `test/core/models/plugin_test.dart` 新增 1 条 `runsInNodeHost`（js 入口真、lua 入口假、`files` 里带 `.mjs` 真）→ 与 `plugin_slots_test.dart` 合计 12 条通过。
 ## 2. 产品能力（读懂这个仓库的前提）
 
 ### 2.1 模型与供应商
