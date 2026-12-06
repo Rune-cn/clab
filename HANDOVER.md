@@ -61,6 +61,8 @@
 | cf2f2027f | build(android): 固定 .sh / proot_checksums.txt 为 LF（新增 .gitattributes），并在 §7.6 记录实测通过的 debug APK 构建 |
 | b1873f61d | feat(branding): Android label 与 iOS CFBundleDisplayName 改为 clab；新增 §7.7（实测通过的 release 签名包）与 §7.8（D 盘开发目录） |
 | 04e4beab2 | feat(fork): 删除供应商赞助卡、赞助页、官网、QQ 群、Discord 入口，所有 GitHub 链接指向本仓库；更新检查改读 api.github.com 的 releases/latest（见 §1.6） |
+| c3506a056 | docs(handover): 记录去品牌化与 fork 更新检查（§1.6、§12 风险 13） |
+| 34bbefbc1 | feat(fork): 删除设置页「使用文档」行（settings_page.dart 里唯一还指向 kelivo.psycheas.top 的入口），同时移除随之未使用的 url_launcher import |
 
 均已推送到 origin/master（构建提交为最新一条，hash 见 git log）。注：本次网络对 github.com 间歇性不可达，推送用重试才成功；若 clone/push 报 connection reset，重试即可。
 
@@ -392,6 +394,8 @@ Windows 上必须绕过的 7 个坑（前 6 条都不改仓库，第 6 条已用
 产物 `build/app/outputs/flutter-apk/app-release.apk`：129,884,568 字节，
 SHA256 `5269ED6FA7337040514E06D41F7C95C91EF07EB34A20EC1EF42B956BEF0448D6`；
 副本 `D:\dev\artifacts\clab-1.3.8-release.apk` 与 `C:\Users\Administrator\Downloads\2\clab-1.3.8-release.apk`。
+
+去品牌化后（34bbefbc1）重新打包：129,852,360 字节，SHA256 `C9C7A17920BE50EFAE070C0979388E7E684CE19707E0005B94CE19920513D2DA`，副本为 `clab-1.3.8-release-debrand.apk`（同目录）。AOT 快照里 `discord.gg`、`Chevey339/kelivo` 已为 0 命中；`psycheas.top` 仍有 6 处来自功能接口而非页面入口：`lib/shared/widgets/update_required_screen.dart:17`（强更页的转换工具）、`lib/core/services/backup/import_toolbox.dart:10`（工具箱导入）、`lib/core/services/search/providers/kelivo_search_service.dart:67`（搜索后端）、`lib/core/services/api_key_manager.dart:112` 与 `lib/core/providers/settings_provider.dart:8118`（中转 API 兜底）。
 
 实测结果：
 
