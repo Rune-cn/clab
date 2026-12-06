@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
 
@@ -175,6 +176,63 @@ class UpdateManifest {
     return 0;
   }
 
+  /// Builds a manifest from GitHub's `releases/latest` payload.
+  ///
+  /// This fork publishes tags of the form `v<version>` or `v<version>+<build>`;
+  /// the build defaults to 1 when the tag carries no suffix.
+  factory UpdateManifest.fromGitHubRelease(Map<String, dynamic> release) {
+    final tag = (release['tag_name'] as String? ?? '').trim();
+    final raw = tag.startsWith('v') ? tag.substring(1) : tag;
+    final parts = raw.split('+');
+    final version = parts.first;
+    if (!_versionPattern.hasMatch(version)) {
+      throw FormatException('Invalid release version', version);
+    }
+    final notes = _sectionsFromMarkdown(release['body'] as String? ?? '');
+    return UpdateManifest(
+      version: version,
+      build: parts.length > 1 ? int.tryParse(parts[1]) ?? 1 : 1,
+      date:
+          DateTime.tryParse(
+            (release['published_at'] ?? release['created_at'] ?? '') as String,
+          ) ??
+          DateTime.now().toUtc(),
+      notes: {'zh': notes, 'en': notes},
+    );
+  }
+
+  /// Parses a release body into note sections: `#` lines open a section,
+  /// bullet lines and plain paragraphs become its items.
+  static List<UpdateNoteSection> _sectionsFromMarkdown(String body) {
+    final sections = <UpdateNoteSection>[];
+    String? title;
+    var items = <String>[];
+    void flush() {
+      if (title != null || items.isNotEmpty) {
+        sections.add(
+          UpdateNoteSection(title, List<String>.unmodifiable(items)),
+        );
+      }
+      title = null;
+      items = <String>[];
+    }
+
+    for (final line in const LineSplitter().convert(body)) {
+      final text = line.trim();
+      if (text.isEmpty || text.startsWith('<!--')) continue;
+      if (text.startsWith('#')) {
+        flush();
+        title = text.replaceFirst(RegExp(r'^#+\s*'), '');
+      } else if (text.startsWith('- ') || text.startsWith('* ')) {
+        items.add(text.substring(2).trim());
+      } else {
+        items.add(text);
+      }
+    }
+    flush();
+    return List<UpdateNoteSection>.unmodifiable(sections);
+  }
+
   factory UpdateManifest.fromJson(Map<String, dynamic> json) {
     final version = json['version'];
     final build = json['build'];
@@ -224,20 +282,19 @@ class UpdateManifest {
     };
   }
 
+  static const repository = 'Rune-cn/clab';
   Uri get releasePage =>
-      Uri.https('github.com', '/Chevey339/kelivo/releases/tag/v$version');
-  static final downloadPage = Uri.https('kelivo.psycheas.top', '/downloads');
+      Uri.https('github.com', '/$repository/releases/tag/v$version');
+  static final downloadPage = Uri.https(
+    'github.com',
+    '/$repository/releases/latest',
+  );
   static final appStore = Uri.https('apps.apple.com', '/app/id6752122930');
   List<Uri> packageUrls(UpdatePlatform platform) {
     final name = filename(platform);
     if (name == null) return const [];
     return [
-      Uri.https('kelivo.psycheas.top', '/dl/v$version/$name'),
-      if (!platform.target.isLinuxManualPackage)
-        Uri.https(
-          'github.com',
-          '/Chevey339/kelivo/releases/download/v$version/$name',
-        ),
+      Uri.https('github.com', '/$repository/releases/download/v$version/$name'),
     ];
   }
 }

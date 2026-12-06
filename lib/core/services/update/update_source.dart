@@ -71,8 +71,16 @@ class UpdateSource {
   UpdateSource(this.http);
   final UpdateHttp http;
 
-  Future<Map<String, dynamic>> _json(Uri uri) async {
-    final response = await http.request(uri);
+  Future<Map<String, dynamic>?> _json(
+    Uri uri, {
+    Map<String, String>? headers,
+  }) async {
+    final response = await http.request(uri, headers: headers);
+    // 404 means "nothing published yet" for a repository without releases.
+    if (response.statusCode == 404) {
+      await UpdateHttp.discard(response);
+      return null;
+    }
     if (response.statusCode != 200) {
       await UpdateHttp.discard(response);
       throw HttpException('HTTP ${response.statusCode}', uri: uri);
@@ -81,20 +89,34 @@ class UpdateSource {
     return jsonDecode(text) as Map<String, dynamic>;
   }
 
+  /// Reads this fork's newest GitHub release, or null when it has none.
+  Future<UpdateManifest?> _latestRelease() async {
+    final json = await _json(
+      Uri.https(
+        'api.github.com',
+        '/repos/${UpdateManifest.repository}/releases/latest',
+      ),
+      headers: const {
+        'accept': 'application/vnd.github+json',
+        'user-agent': 'clab-update-check',
+      },
+    );
+    return json == null ? null : UpdateManifest.fromGitHubRelease(json);
+  }
+
   Future<UpdateManifest?> check(
     UpdatePlatform platform,
     String currentVersion, {
     String? country,
   }) async {
     const local = String.fromEnvironment('KELIVO_UPDATE_MANIFEST_FILE');
-    final json = kDebugMode && local.isNotEmpty
-        ? jsonDecode(await File(local).readAsString()) as Map<String, dynamic>
-        : await _json(
-            Uri.https('kelivo.psycheas.top', '/release.json', {
-              'kelivo': DateTime.now().millisecondsSinceEpoch.toString(),
-            }),
-          );
-    final manifest = UpdateManifest.fromJson(json);
+    final manifest = kDebugMode && local.isNotEmpty
+        ? UpdateManifest.fromJson(
+            jsonDecode(await File(local).readAsString())
+                as Map<String, dynamic>,
+          )
+        : await _latestRelease();
+    if (manifest == null) return null;
     if (UpdateManifest.compareVersions(manifest.version, currentVersion) <= 0) {
       return null;
     }
@@ -105,7 +127,7 @@ class UpdateSource {
           if (country != null && country.length == 2) 'country': country,
         }),
       );
-      final results = lookup['results'] as List;
+      final results = (lookup?['results'] as List?) ?? const [];
       if (results.isEmpty) return null;
       // Only announce an approved release once its corresponding store listing is live.
       if (UpdateManifest.compareVersions(

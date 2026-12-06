@@ -32,6 +32,24 @@ final manifestJson = {
   },
 };
 final release = UpdateManifest.fromJson(manifestJson);
+
+const _releasePath = '/repos/Rune-cn/clab/releases/latest';
+
+/// Reshapes a manifest fixture into the GitHub `releases/latest` payload.
+Map<String, dynamic> gitHubRelease(Map<String, dynamic> manifest) {
+  final notes = manifest['notes'] as Map<String, dynamic>;
+  final sections = notes['en'] as List;
+  return {
+    'tag_name': 'v${manifest['version']}+${manifest['build']}',
+    'published_at': '${manifest['date']}T00:00:00Z',
+    'body': [
+      for (final section in sections) '## ${section['title'] ?? 'Changes'}',
+      for (final section in sections)
+        for (final item in section['items'] as List) '- $item',
+    ].join('\n'),
+  };
+}
+
 final urls = release.packageUrls(const UpdatePlatform(UpdateTarget.macos));
 
 class _Adapter implements HttpClientAdapter {
@@ -205,9 +223,16 @@ void main() {
       for (final t in [UpdateTarget.appStore, UpdateTarget.releasePage]) {
         expect(release.filename(UpdatePlatform(t)), isNull);
       }
-      expect(urls.map((u) => u.scheme), ['https', 'https']);
-      expect(urls.last.host, 'github.com');
-      expect(urls.first.pathSegments.last, 'Kelivo_macos_1.3.7+89.dmg');
+      expect(urls.single.scheme, 'https');
+      expect(urls.single.host, 'github.com');
+      expect(urls.single.pathSegments, [
+        'Rune-cn',
+        'clab',
+        'releases',
+        'download',
+        'v1.3.7',
+        'Kelivo_macos_1.3.7+89.dmg',
+      ]);
     },
   );
   test(
@@ -223,7 +248,7 @@ void main() {
                       {'version': store},
                     ],
                   }
-                : manifestJson,
+                : gitHubRelease(manifestJson),
           ),
         ),
       );
@@ -237,40 +262,36 @@ void main() {
       expect(adapter.requests.length, count + 1);
     },
   );
-  test(
-    'HEAD follows secure redirects, falls back for missing mirrored assets, rejects missing size',
-    () async {
-      final adapter = _Adapter(
-        (o) => switch (o.uri.host) {
-          'kelivo.psycheas.top' => body('', 404),
-          'github.com' => body('', 302, {
-            'location': ['https://cdn.example/file'],
-          }),
-          _ => body('', 200, {
-            'content-length': ['12'],
-          }),
-        },
-      );
-      expect(await UpdateSource(_network(adapter)).packageSize(urls), 12);
-      expect(adapter.requests.map((o) => o.method), ['HEAD', 'HEAD', 'HEAD']);
-      expect(
-        UpdateSource(_network(_Adapter((_) => body('')))).packageSize(urls),
-        throwsA(isA<HttpException>()),
-      );
-      expect(
-        UpdateSource(
-          _network(
-            _Adapter(
-              (_) => body('', 302, {
-                'location': ['http://cdn.example/file'],
-              }),
-            ),
+  test('HEAD follows secure redirects and rejects missing size', () async {
+    final adapter = _Adapter(
+      (o) => switch (o.uri.host) {
+        'github.com' => body('', 302, {
+          'location': ['https://cdn.example/file'],
+        }),
+        _ => body('', 200, {
+          'content-length': ['12'],
+        }),
+      },
+    );
+    expect(await UpdateSource(_network(adapter)).packageSize(urls), 12);
+    expect(adapter.requests.map((o) => o.method), ['HEAD', 'HEAD']);
+    expect(
+      UpdateSource(_network(_Adapter((_) => body('')))).packageSize(urls),
+      throwsA(isA<HttpException>()),
+    );
+    expect(
+      UpdateSource(
+        _network(
+          _Adapter(
+            (_) => body('', 302, {
+              'location': ['http://cdn.example/file'],
+            }),
           ),
-        ).packageSize(urls),
-        throwsFormatException,
-      );
-    },
-  );
+        ),
+      ).packageSize(urls),
+      throwsFormatException,
+    );
+  });
 
   late Directory temp;
   late File file, part;
@@ -349,19 +370,16 @@ void main() {
       }
     },
   );
-  test('mirror HTML fallback applies to GET and preserves Range', () async {
+  test('an HTML error page from the release host is never saved', () async {
     await part.writeAsString('abc');
     final a = _Adapter(
-      (o) => o.uri.host == urls.first.host
-          ? body('unavailable', 200, {
-              'content-type': ['text/html'],
-            })
-          : body('def', 206, {
-              'content-range': ['bytes 3-5/6'],
-            }),
+      (_) => body('unavailable', 200, {
+        'content-type': ['text/html'],
+      }),
     );
-    expect(await (await fetch(a)).readAsString(), 'abcdef');
-    expect(a.requests.last.headers['range'], 'bytes=3-');
+    await expectLater(fetch(a), throwsA(anything));
+    expect(a.requests.length, 1);
+    expect(await file.exists(), false);
   });
   test(
     'provider checks without downloading, restores offline, guards restart, and consumes successful update once',
@@ -369,8 +387,8 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       version('1.3.6');
       final a = _Adapter(
-        (o) => o.uri.path == '/release.json'
-            ? body(jsonEncode(manifestJson))
+        (o) => o.uri.path == _releasePath
+            ? body(jsonEncode(gitHubRelease(manifestJson)))
             : o.method == 'HEAD'
             ? body('', 200, {
                 'content-length': ['6'],
@@ -446,8 +464,8 @@ void main() {
       final started = Completer<void>(), finish = Completer<void>();
       var first = true;
       final a = _Adapter((o) async {
-        if (o.uri.path == '/release.json') {
-          return body(jsonEncode(manifestJson));
+        if (o.uri.path == _releasePath) {
+          return body(jsonEncode(gitHubRelease(manifestJson)));
         }
         if (o.method == 'HEAD') {
           return body('', 200, {
@@ -482,15 +500,15 @@ void main() {
     },
   );
   test(
-    'ARM64 DEB checks, downloads and hands off without GitHub or quitting',
+    'ARM64 DEB checks the latest release, falls back to the release page, downloads and hands off',
     () async {
       SharedPreferences.setMockInitialValues({});
       version('1.3.6');
       var mirrored = false;
       final adapter = _Adapter((o) {
-        expect(o.uri.host, 'kelivo.psycheas.top');
-        if (o.uri.path == '/release.json') {
-          return body(jsonEncode(manifestJson));
+        expect(o.uri.host, anyOf('github.com', 'api.github.com'));
+        if (o.uri.path == _releasePath) {
+          return body(jsonEncode(gitHubRelease(manifestJson)));
         }
         expect(o.uri.pathSegments.last, 'Kelivo_linux_1.3.7+89_arm64.deb');
         if (!mirrored) return body('', 404);
@@ -517,7 +535,7 @@ void main() {
       await u.openRelease();
       expect(
         installer.link.toString(),
-        'https://kelivo.psycheas.top/downloads',
+        'https://github.com/Rune-cn/clab/releases/latest',
       );
       mirrored = true;
       await u.checkForUpdates(manual: true);
@@ -547,8 +565,8 @@ void main() {
       var available = false;
       final http = _network(
         _Adapter(
-          (o) => o.uri.path == '/release.json'
-              ? body(jsonEncode(manifestJson))
+          (o) => o.uri.path == _releasePath
+              ? body(jsonEncode(gitHubRelease(manifestJson)))
               : available
               ? body('', 200, {
                   'content-length': ['6'],
@@ -578,8 +596,8 @@ void main() {
       version('1.3.6');
       final http = _network(
         _Adapter(
-          (o) => o.uri.path == '/release.json'
-              ? body(jsonEncode(manifestJson))
+          (o) => o.uri.path == _releasePath
+              ? body(jsonEncode(gitHubRelease(manifestJson)))
               : o.method == 'HEAD'
               ? body('', 200, {
                   'content-length': ['6'],
@@ -628,8 +646,8 @@ void main() {
       final ranges = <String?>[];
       final http = _network(
         _Adapter((o) {
-          if (o.uri.path == '/release.json') {
-            return body(jsonEncode(manifestJson));
+          if (o.uri.path == _releasePath) {
+            return body(jsonEncode(gitHubRelease(manifestJson)));
           }
           if (o.method == 'HEAD') {
             return body('', 200, {
@@ -669,7 +687,7 @@ void main() {
       var calls = 0, bytes = 0;
       final http = _network(
         _Adapter((o) async {
-          if (o.uri.path == '/release.json') {
+          if (o.uri.path == _releasePath) {
             calls++;
             if (calls == 2) {
               entered.complete();
@@ -678,8 +696,8 @@ void main() {
             return body(
               jsonEncode(
                 calls == 1
-                    ? manifestJson
-                    : {...manifestJson, 'version': '1.3.6'},
+                    ? gitHubRelease(manifestJson)
+                    : gitHubRelease({...manifestJson, 'version': '1.3.6'}),
               ),
             );
           }
@@ -728,8 +746,8 @@ void main() {
       final http = _network(
         _Adapter((o) {
           if (offline) throw const SocketException('Offline');
-          if (o.uri.path == '/release.json') {
-            return body(jsonEncode(manifestJson));
+          if (o.uri.path == _releasePath) {
+            return body(jsonEncode(gitHubRelease(manifestJson)));
           }
           if (o.method == 'HEAD') {
             return body('', 200, {
@@ -765,8 +783,8 @@ void main() {
       var gets = 0;
       final http = _network(
         _Adapter((o) {
-          if (o.uri.path == '/release.json') {
-            return body(jsonEncode(manifestJson));
+          if (o.uri.path == _releasePath) {
+            return body(jsonEncode(gitHubRelease(manifestJson)));
           }
           if (o.method == 'HEAD') {
             return body('', 200, {
@@ -807,8 +825,8 @@ void main() {
       final entered = Completer<void>(), wait = Completer<void>();
       final http = _network(
         _Adapter((o) async {
-          if (o.uri.path == '/release.json') {
-            return body(jsonEncode(manifestJson));
+          if (o.uri.path == _releasePath) {
+            return body(jsonEncode(gitHubRelease(manifestJson)));
           }
           if (o.method == 'HEAD') {
             return body('', 200, {
@@ -846,8 +864,8 @@ void main() {
       var size = 6;
       final http = _network(
         _Adapter((o) {
-          if (o.uri.path == '/release.json') {
-            return body(jsonEncode(manifestJson));
+          if (o.uri.path == _releasePath) {
+            return body(jsonEncode(gitHubRelease(manifestJson)));
           }
           if (o.method == 'HEAD') {
             return body('', 200, {
@@ -906,8 +924,8 @@ void main() {
       var gets = 0;
       final http = _network(
         _Adapter((o) {
-          if (o.uri.path == '/release.json') {
-            return body(jsonEncode(manifestJson));
+          if (o.uri.path == _releasePath) {
+            return body(jsonEncode(gitHubRelease(manifestJson)));
           }
           if (o.method == 'HEAD') {
             return body('', 200, {

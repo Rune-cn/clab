@@ -86,8 +86,15 @@ void main() {
         expect(release.filename(platform), expected);
         if (expected != null) {
           final url = release.packageUrls(platform).single;
-          expect(url.host, 'kelivo.psycheas.top');
-          expect(url.pathSegments, ['dl', 'v1.3.8', expected]);
+          expect(url.host, 'github.com');
+          expect(url.pathSegments, [
+            'Rune-cn',
+            'clab',
+            'releases',
+            'download',
+            'v1.3.8',
+            expected,
+          ]);
         }
       }
     }

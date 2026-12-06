@@ -1621,8 +1621,6 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
                 const SizedBox(height: 12),
               ],
 
-              ProviderSponsorCard(providerKey: widget.providerKey),
-
               // API Key (hidden when Google Vertex)
               if (!(kind == ProviderKind.google && (cfg.vertexAI == true))) ...[
                 Row(

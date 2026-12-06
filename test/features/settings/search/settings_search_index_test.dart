@@ -110,7 +110,6 @@ void main() {
       'background',
       'haptics',
       'storage',
-      'sponsor',
       'displaySettingsPageKeepSidebarOpenOnAssistantTapTitle',
       'displaySettingsPageKeepAssistantListExpandedOnSidebarCloseTitle',
       'displaySettingsPageMobileCodeBlockWrapTitle',
