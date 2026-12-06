@@ -70,6 +70,8 @@
 | 9ef684746 | feat(plugins): 聊天工具面板挂插件选择、详情页导出 .clabplugin，并把注入与请求执行器的权限判定改为按用户授权（不是清单声明），见 §1.9 |
 | d8f7ffe83 | feat(plugins): 内置 MCP 去掉 kelivo 名、新增插件开发 MCP、应用图标转 SVG、APK 只留 arm64-v8a，见 §1.10 |
 | 89a433f47 | feat(plugins): 插件改按 DSH 包规范实现——package.json/exports/图标/本地化/详情文档/tools 注册/UI 插槽，见 §1.11 |
+| bb90b42d7 | docs(handover): 记录 DSH 式插件包与 arm64 release 包（见 §1.11、§7.7） |
+| 454139039 | feat(plugins): 插件市场——索引浏览/搜索/标签/安装与更新、engines 版本区间，见 §1.12 |
 
 均已推送到 origin/master（构建提交为最新一条，hash 见 git log）。注：本次网络对 github.com 间歇性不可达，推送用重试才成功；若 clone/push 报 connection reset，重试即可。
 
@@ -683,6 +685,8 @@ SHA256 `5269ED6FA7337040514E06D41F7C95C91EF07EB34A20EC1EF42B956BEF0448D6`；
 内置 MCP 改名、插件开发 MCP、DSH 式插件包与 arm64-only 之后（§1.10 提交）：49,630,949 字节，SHA256 `0AD42C1A59A590291B063EC4B0BDA89B7C723886B635BA0C6D95598D400FE116`（构建 2026-12-06 15:25，Gradle assembleRelease 39.4s），副本为 `clab-1.3.8-release-arm64.apk`（D:/dev/artifacts）与 C:/Users/Administrator/Downloads/2/clab-1.3.8-release.apk。这次包体从 130.5 MB 掉到 49.6 MB：lib/ 下只剩 arm64-v8a 的 20 个 .so（aapt2 的 native-code 也只有 arm64-v8a），package/version/label/证书全部与上一版一致。注意首次改完 gradle 重打仍是 130 MB、三 ABI 齐全——ndk.abiFilters 管不到依赖 AAR 里的预编译 .so，必须配合 packaging.jniLibs.excludes 才会真的瘦下来（见 §1.10.5）。
 
 DSH 式插件包三层对齐之后（89a433f47，本节提交）：`build/app/outputs/flutter-apk/app-release.apk` 49,694,173 字节，SHA256 `6B664AB08975C36DBCF723F76BEAB0BCD0AA8E57E127E4396EF5604FBEA8D98D`（构建 2026-12-06 16:42，Gradle assembleRelease 157.1s），副本 `D:\dev\artifacts\clab-1.3.8-release-dshplugins-arm64.apk` 与 `C:\Users\Administrator\Downloads\2\clab-1.3.8-release.apk`。核对：aapt2 `package: name='app.clab' versionCode='91' versionName='1.3.8'`、minSdk 24 / targetSdk 36 / compileSdk 36、`application-label:'clab'`、`native-code: 'arm64-v8a'`（只有一种 ABI）；apksigner 证书 SHA-256 仍是 `fdb739f8…57a5`（DN `CN=clab, OU=clab, O=clab, L=Unknown, ST=Unknown, C=CN`）。
+
+插件市场之后（454139039，本节提交）：`build/app/outputs/flutter-apk/app-release.apk` 49,740,869 字节，SHA256 `D4F9DF61014648456B5DD62E180CB73880FEEC7226FE9478E6B288C659E173F6`（构建 2026-12-06 17:14，Gradle assembleRelease 227.6s），副本 `D:\dev\artifacts\clab-1.3.8-release-market-arm64.apk` 与 `C:\Users\Administrator\Downloads\2\clab-1.3.8-release.apk`。核对：aapt2 `package: name='app.clab' versionCode='91' versionName='1.3.8'`、`application-label:'clab'`、`native-code: 'arm64-v8a'`；apksigner 证书 SHA-256 仍是 `fdb739f8…57a5`。这次沿用上一条的内存参数（`-Xmx3G -XX:MaxMetaspaceSize=1G`、`org.gradle.workers.max=4`、`kotlin.daemon.jvmargs=-Xmx1536m`，构建后已还原），一次通过。
 
 这次构建连续两次 Gradle daemon 猝死，日志里没有 FAILURE 正文、只有 shutdown hook 的 `IllegalStateException: Cannot start managing file contention`，真因写在 `android/hs_err_pid4200.log` 头部：`There is insufficient memory for the Java Runtime Environment to continue.` / `Native memory allocation (mmap) failed to map 4194304 bytes. Error detail: G1 virtual space`。是 `android/gradle.properties` 的 `org.gradle.jvmargs=-Xmx8G -XX:MaxMetaspaceSize=4G` 在这台 16 GB、空闲不足 7 GB 的机器上直接要不到地址空间（JVM 连崩溃报告都只写了一半）。临时改为 `-Xmx3G -XX:MaxMetaspaceSize=1G`，并补 `org.gradle.workers.max=4` 与 `kotlin.daemon.jvmargs=-Xmx1536m`，一次通过；这三条**没有提交**，构建后已 `git checkout -- android/gradle.properties`。同机器上若有别的 Gradle 项目在跑 daemon，先 `gradlew --stop` 再打，否则内存仍可能不够。
 
