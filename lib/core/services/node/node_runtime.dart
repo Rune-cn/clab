@@ -526,7 +526,10 @@ class NodeRuntimeService {
   ///
   /// Packages without a script entry are skipped: the host can only import
   /// JavaScript, and Lua plugins keep running through the in-app runtime.
-  Future<int> syncPlugins(List<PluginRecord> plugins) async {
+  Future<int> syncPlugins(
+    List<PluginRecord> plugins, {
+    Map<String, List<String>> activeByAssistant = const <String, List<String>>{},
+  }) async {
     final rootfs = await _requireRootfs();
     final hostDir = Directory(_hostFile(rootfs, guestHostRoot).path);
     await hostDir.create(recursive: true);
@@ -567,9 +570,19 @@ class NodeRuntimeService {
       }
     }
 
-    final body = const JsonEncoder.withIndent(
-      '  ',
-    ).convert(<String, Object?>{'plugins': entries});
+    // The host filters prompt and slot contributions by assistant, so the
+    // selection travels with the manifest instead of being applied here: the
+    // tools themselves stay available to every conversation.
+    final activation = activeByAssistant.isEmpty
+        ? null
+        : <String, Object?>{
+            for (final entry in activeByAssistant.entries)
+              entry.key: entry.value.where((id) => id.trim().isNotEmpty).toList(),
+          };
+    final body = const JsonEncoder.withIndent('  ').convert(<String, Object?>{
+      'plugins': entries,
+      if (activation != null) 'activation': activation,
+    });
     await _hostFile(rootfs, guestPluginsPath).writeAsString('$body\n');
     return entries.length;
   }

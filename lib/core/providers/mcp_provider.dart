@@ -2085,8 +2085,10 @@ class McpProvider extends ChangeNotifier {
           // The host reads plugins.json from the rootfs, so refresh it from the
           // plugin store before the process starts.
           try {
+            final pluginStore = PluginStore(preferences);
             await NodeRuntimeService().syncPlugins(
-              await PluginStore(preferences).getAll(),
+              await pluginStore.getAll(),
+              activeByAssistant: await pluginStore.getActiveIdsByAssistant(),
             );
           } catch (error) {
             debugPrint('node host plugin sync failed: $error');

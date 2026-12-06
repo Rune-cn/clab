@@ -4,15 +4,21 @@ import 'package:provider/provider.dart';
 import '../../../core/models/plugin.dart';
 import '../../../core/plugins/lua_plugin_runtime.dart';
 import '../../../core/plugins/plugin_slots.dart';
+import '../../../core/providers/mcp_provider.dart';
 import '../../../core/providers/plugin_provider.dart';
 import '../../../core/services/mcp/plugin_tools/plugin_tools_server.dart';
+import '../../../core/services/node/plugin_host_bridge.dart';
+import '../../../icons/lucide_adapter.dart';
 import 'plugin_icon.dart';
 
 /// Renders the slots that one assistant's enabled plugins declare at [slotId].
 ///
-/// The host is additive by contract: a position without declarations renders
-/// [SizedBox.shrink]. Text starting with '=' is a Lua expression evaluated by
-/// the plugin script; when that fails the authored text is shown instead.
+/// Two providers feed the same position: the manifest slots of Lua/bundled
+/// plugins and the live registrations of JavaScript plugins running in the
+/// workspace node host. The host is additive by contract: a position without
+/// declarations renders [SizedBox.shrink]. Text starting with '=' is a Lua
+/// expression evaluated by the plugin script; when that fails the authored
+/// text is shown instead.
 class PluginSlotHost extends StatefulWidget {
   const PluginSlotHost({
     super.key,
@@ -36,6 +42,24 @@ class PluginSlotHost extends StatefulWidget {
 class _PluginSlotHostState extends State<PluginSlotHost> {
   final LuaPluginRuntime _runtime = const LuaPluginRuntime();
   final Map<String, Future<String>> _texts = <String, Future<String>>{};
+  Future<List<HostSlotEntry>>? _hostSlots;
+  String? _hostKey;
+
+  /// Live JS slot registrations, fetched once per slot/assistant pair so a
+  /// rebuild does not re-enter the MCP server.
+  Future<List<HostSlotEntry>>? _hostEntries(McpProvider? provider) {
+    if (provider == null) return null;
+    final server = provider.getById(PluginHostBridge.defaultServerId);
+    if (server == null || !server.enabled) return null;
+    final key = '${widget.slotId}\u0000${widget.assistantId ?? ''}';
+    if (_hostKey == key && _hostSlots != null) return _hostSlots;
+    _hostKey = key;
+    _hostSlots = PluginHostBridge(provider: provider).slots(
+      slotId: widget.slotId,
+      assistantId: widget.assistantId ?? '',
+    );
+    return _hostSlots;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -44,21 +68,47 @@ class _PluginSlotHostState extends State<PluginSlotHost> {
       plugins.activesFor(widget.assistantId),
       widget.slotId,
     ).where((entry) => entry.text.trim().isNotEmpty).toList();
-    if (entries.isEmpty) return const SizedBox.shrink();
-
-    final children = <Widget>[];
-    for (var index = 0; index < entries.length; index++) {
-      if (index > 0) children.add(const SizedBox(height: 6));
-      children.add(_buildEntry(context, entries[index]));
+    final hostFuture = _hostEntries(context.read<McpProvider?>());
+    if (hostFuture == null) {
+      if (entries.isEmpty) return const SizedBox.shrink();
+      return _column(_rows(context, entries, const <HostSlotEntry>[]));
     }
+    return FutureBuilder<List<HostSlotEntry>>(
+      future: hostFuture,
+      builder: (context, snapshot) {
+        final host = snapshot.data ?? const <HostSlotEntry>[];
+        if (entries.isEmpty && host.isEmpty) return const SizedBox.shrink();
+        return _column(_rows(context, entries, host));
+      },
+    );
+  }
+
+  Widget _column(List<Widget> rows) {
     return Padding(
       padding: widget.padding,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: children,
+        children: rows,
       ),
     );
+  }
+
+  List<Widget> _rows(
+    BuildContext context,
+    List<PluginSlotEntry> entries,
+    List<HostSlotEntry> host,
+  ) {
+    final rows = <Widget>[];
+    for (final entry in entries) {
+      if (rows.isNotEmpty) rows.add(const SizedBox(height: 6));
+      rows.add(_buildEntry(context, entry));
+    }
+    for (final entry in host) {
+      if (rows.isNotEmpty) rows.add(const SizedBox(height: 6));
+      rows.add(_buildHostEntry(context, entry));
+    }
+    return rows;
   }
 
   Widget _buildEntry(BuildContext context, PluginSlotEntry entry) {
@@ -104,6 +154,43 @@ class _PluginSlotHostState extends State<PluginSlotHost> {
         ),
         const SizedBox(width: 6),
         Expanded(child: text),
+      ],
+    );
+  }
+
+  /// A JS plugin may ship a short glyph (an emoji or a Lucide name it cannot
+  /// import); anything longer is treated as decorative and replaced by the
+  /// package glyph.
+  Widget _buildHostEntry(BuildContext context, HostSlotEntry entry) {
+    final theme = Theme.of(context);
+    final style = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+      height: 1.25,
+    );
+    final icon = entry.icon?.trim() ?? '';
+    final Widget leading;
+    if (icon.isNotEmpty && icon.runes.length <= 2) {
+      leading = Text(icon, style: const TextStyle(fontSize: 13));
+    } else {
+      leading = Icon(
+        Lucide.Package,
+        size: 14,
+        color: theme.colorScheme.onSurfaceVariant,
+      );
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(padding: const EdgeInsets.only(top: 1), child: leading),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            entry.text.trim(),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: style,
+          ),
+        ),
       ],
     );
   }

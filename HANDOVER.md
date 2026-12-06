@@ -489,6 +489,42 @@ DSH 插件本体是 cordis 包（JS），Android 上没有 Node 就永远跑不�
 - JS 插件没有「试运行」：宿主只在启动时加载，`plugin_try_load` 只做静态检查。
 - 宿主进程是随着 `@clab/node-host` 这个 MCP 服务器连上才启动的；服务器默认停用，得用户在 MCP 设置里自己打开。
 - 同步只写文本文件，二进制资源（图片等）不会进工作区。
+### 1.16 JS 插件宿主第二阶段：prompt / slot 桥与按助手生效（2026-12-06）
+
+§1.14/§1.15 把 JS 插件跑起来了，但它们只会注册 MCP 工具，DSH 那套「提示词片段 + 界面插槽 + 清理回调」还没有。这一节补上，并让 JS 插件和应用内插件一样按助手生效。
+
+#### 1.16.1 宿主侧能力（assets/plugin_host/host.mjs，SERVER_INFO 0.2.0）
+
+- ctx 新增：`prompt.append(text)`（非空字符串）、`prompt.register(fn)`（fn(ctx) 返回 string 或 string[]）、`slot.register(slotId, entry)`、`effect(dispose)`、`on('dispose', handler)`；`llm` 仍是占位（undefined）。
+- slot entry 三种形态：字符串、函数（每次求值，参数同 requestContext）、对象 `{text, icon, order}`（text 可为函数）；`order` 升序决定同一 slot 内的先后。
+- 新工具：`prompt_contributions`（参数 model / provider_id / assistant_id / conversation_id / user_text，返回 `{system_append, items, errors}`）与 `slots_list`（参数 slot_id? 加同样的上下文，返回 `{slots, errors}`）；`host_status` 增加 `prompts` / `slots` 计数。
+- `shutdown` 先顺序执行 cleanups（`effect` 与 `on('dispose')` 注册的函数），单个清理抛错只写 stderr，不影响退出。
+
+#### 1.16.2 按助手生效
+
+- `NodeRuntimeService.syncPlugins` 新增 `activeByAssistant` 参数（默认空 map）；plugins.json 多一个顶层 `activation` 映射：助手键 → 插件 id 列表，全局键固定为 `__global__`。`mcp_provider.dart` 在同步时把 `PluginStore.getActiveIdsByAssistant()` 一起传进去。
+- 宿主侧 `activePluginIds(assistantId)` 的语义与应用一致：有该助手自己的键就用它，否则回落 `__global__`；两个键都不存在视为空集；manifest 里没有 `activation`（旧包）时不过滤。
+- 过滤只作用于 prompt 与 slot 贡献，`tools/list` 仍是进程级的（限制见 1.16.5）。
+
+#### 1.16.3 应用侧接线
+
+- 新文件 `lib/core/services/node/plugin_host_bridge.dart`：`HostSlotEntry`（pluginId/slotId/text/icon/order）与 `PluginHostBridge`（`defaultServerId = 'clab_node_host'`、`promptContributions`、`slots`）。服务器不存在或停用时整体返回空；调用失败、非 JSON、isError 一律吞成空字符串，聊天链路不会因为宿主故障中断。`invoke` / `isAvailable` 两个可选注入点只给单测用。
+- `message_builder_service.injectPlugins` 不再在「没有激活的应用内插件」时早退：先收集 Lua 贡献，再追加宿主贡献（同样走 `ContextSource.plugin`），最后套用 systemReplace 并包裹最后一条 user 消息。
+- `plugin_slot_host.dart` 同时渲染 manifest slot 与宿主 slot：宿主结果用 FutureBuilder，按 slotId + assistantId 缓存，重建不重复往返；两侧都为空才 `SizedBox.shrink()`。
+
+#### 1.16.4 验收
+
+- `dart analyze --fatal-infos lib test` → `No issues found!`。
+- 测试：`test/core/services/node/plugin_host_bridge_test.dart`（5 条：trim 后的 system_append、宿主不可用时零调用、isError 与非法 JSON 都空、slot 解析丢弃坏行、无 slots 字段返回空）、`plugin_host_sync_test.dart` 增 1 条（activation 原样写入、无选择时字段为 null）。node 目录 18 通过；`test/core/plugins` 批 63 通过；`test/core/services/mcp` 批 215 通过 1 跳过。
+- host.mjs 冒烟（D:/dev/tmp/hostsmoke/driver.mjs，本机 node v22.23.2）：prompt_contributions 拼出两段；slots_list 按 order 排序；`assistant-2`（显式空选择）→ 空；未声明的 `assistant-9` → 回落 `__global__`；shutdown 时 stderr 打印 `[smoke] cleanup ran`。
+
+#### 1.16.5 已知限制
+
+- tools/list 不按助手过滤：工具是进程级注册的，切助手只影响提示词与插槽。
+- 宿主贡献的 slot 文案不支持 `=` 开头的 Lua 表达式（那是应用内插件的能力）。
+- 宿主没安装或 `@clab/node-host` 停用时整条链路静默为空，界面上没有提示。
+- 每个挂载点的一次构建最多触发一次 MCP 往返；同一会话内不会主动刷新插槽内容。
+
 ## 2. 产品能力（读懂这个仓库的前提）
 
 ### 2.1 模型与供应商

@@ -84,6 +84,34 @@ void main() {
     expect(entry['entry'], 'index.mjs');
     expect(entry['enabled'], isTrue);
     expect((entry['config'] as Map<String, dynamic>)['greeting'], 'hi');
+    expect(manifest['activation'], isNull);
+  });
+
+  test('carries the per-assistant selection into plugins.json', () async {
+    final service = NodeRuntimeService(environmentDir: envDir);
+    await service.syncPlugins(
+      <PluginRecord>[_plugin(id: 'demo.notes', entry: 'index.mjs')],
+      activeByAssistant: const <String, List<String>>{
+        '__global__': <String>['demo.notes'],
+        'assistant-1': <String>[],
+      },
+    );
+
+    final manifest = jsonDecode(
+      await File(
+        p.join(
+          rootfs.path,
+          'root',
+          '.clab',
+          'plugin-host',
+          'plugins.json',
+        ),
+      ).readAsString(),
+    ) as Map<String, dynamic>;
+    expect(manifest['activation'], <String, dynamic>{
+      '__global__': <String>['demo.notes'],
+      'assistant-1': <String>[],
+    });
   });
 
   test('skips disabled, Lua and unknown-entry plugins', () async {

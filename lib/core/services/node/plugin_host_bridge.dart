@@ -1,0 +1,144 @@
+import 'dart:convert';
+
+import 'package:mcp_client/mcp_client.dart' as mcp;
+
+import '../../providers/mcp_provider.dart';
+
+/// One UI slot entry contributed by a JavaScript plugin running in the
+/// workspace node host.
+class HostSlotEntry {
+  const HostSlotEntry({
+    required this.pluginId,
+    required this.slotId,
+    required this.text,
+    this.icon,
+    this.order = 0,
+  });
+
+  final String pluginId;
+  final String slotId;
+  final String text;
+  final String? icon;
+  final num order;
+
+  static HostSlotEntry? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final pluginId = raw['plugin_id'];
+    final slotId = raw['slot_id'];
+    final text = raw['text'];
+    if (pluginId is! String || slotId is! String || text is! String) return null;
+    if (text.trim().isEmpty) return null;
+    final icon = raw['icon'];
+    final order = raw['order'];
+    return HostSlotEntry(
+      pluginId: pluginId,
+      slotId: slotId,
+      text: text,
+      icon: icon is String && icon.isNotEmpty ? icon : null,
+      order: order is num ? order : 0,
+    );
+  }
+}
+
+/// Reads the prompt and slot contributions of the workspace node host.
+///
+/// The host only exists once the workspace node runtime is installed and the
+/// `@clab/node-host` server is enabled, so every call degrades to an empty
+/// result instead of surfacing an error to the chat.
+class PluginHostBridge {
+  const PluginHostBridge({
+    this.provider,
+    this.serverId = defaultServerId,
+    this.invoke,
+    this.isAvailable,
+  });
+
+  static const String defaultServerId = 'clab_node_host';
+  static const String promptTool = 'prompt_contributions';
+  static const String slotsTool = 'slots_list';
+
+  final McpProvider? provider;
+
+  /// Overrides the MCP call, so slot and prompt parsing can be tested without a
+  /// live server.
+  final Future<mcp.CallToolResult?> Function(
+    String serverId,
+    String tool,
+    Map<String, dynamic> args,
+  )? invoke;
+
+  /// Overrides the server probe for the same reason.
+  final bool Function(String serverId)? isAvailable;
+  final String serverId;
+
+  bool get _available {
+    final probe = isAvailable;
+    if (probe != null) return probe(serverId);
+    final server = provider?.getById(serverId);
+    return server != null && server.enabled;
+  }
+
+  /// System prompt text every ready plugin contributes for this request.
+  Future<String> promptContributions({
+    required String userText,
+    String model = '',
+    String providerId = '',
+    String assistantId = '',
+    String conversationId = '',
+  }) async {
+    final payload = await _call(promptTool, {
+      'user_text': userText,
+      'model': model,
+      'provider_id': providerId,
+      'assistant_id': assistantId,
+      'conversation_id': conversationId,
+    });
+    final append = payload?['system_append'];
+    return append is String ? append.trim() : '';
+  }
+
+  /// Slot entries the ready plugins register for [slotId] (all slots when
+  /// [slotId] is null), already sorted by the host.
+  Future<List<HostSlotEntry>> slots({
+    String? slotId,
+    String model = '',
+    String assistantId = '',
+    String conversationId = '',
+  }) async {
+    final payload = await _call(slotsTool, {
+      if (slotId != null) 'slot_id': slotId,
+      'model': model,
+      'assistant_id': assistantId,
+      'conversation_id': conversationId,
+    });
+    final raw = payload?['slots'];
+    if (raw is! List) return const <HostSlotEntry>[];
+    return raw
+        .map(HostSlotEntry.fromJson)
+        .whereType<HostSlotEntry>()
+        .toList(growable: false);
+  }
+
+  Future<Map<String, dynamic>?> _call(
+    String tool,
+    Map<String, dynamic> args,
+  ) async {
+    if (!_available) return null;
+    try {
+      final call = invoke;
+      final result = call != null
+          ? await call(serverId, tool, args)
+          : await provider?.callTool(serverId, tool, args);
+      if (result == null || result.isError == true) return null;
+      final text = result.content
+          .whereType<mcp.TextContent>()
+          .map((item) => item.text)
+          .join();
+      if (text.trim().isEmpty) return null;
+      final decoded = jsonDecode(text);
+      return decoded is Map<String, dynamic> ? decoded : null;
+    } catch (_) {
+      return null;
+    }
+  }
+}

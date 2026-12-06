@@ -29,9 +29,20 @@
 //                 result may be a string, any JSON value, or an MCP-shaped
 //                 { content: [...], isError? } object
 //
-//   FUTURE: ctx.llm, ctx.prompt and ctx.slot are reserved for the LLM / prompt /
-//   slot bridges. They stay undefined until those land so a plugin can detect
-//   their absence instead of crashing.
+//   ctx.prompt.append(text)            one static system-prompt fragment
+//   ctx.prompt.register(fn)            fn(ctx) -> string | string[]
+//   ctx.slot.register(slotId, entry)   entry is a string or
+//                                      { text, icon?, order? }, where text may be
+//                                      a function of ctx returning a string
+//   ctx.effect(dispose) / ctx.on('dispose', dispose)
+//                                      cleanup runs when the host shuts down
+//
+//   The app reads those contributions through two host tools:
+//     prompt_contributions { model, provider_id, assistant_id, conversation_id, user_text }
+//     slots_list          { slot_id?, model, assistant_id, conversation_id }
+//
+//   FUTURE: ctx.llm is reserved for the model bridge. It stays undefined until
+//   that lands so a plugin can detect its absence instead of crashing.
 //
 // One plugin failing to import, or one tool throwing, must never take the host
 // down: import failures are recorded for the host_status tool and tool errors
@@ -45,7 +56,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HOST_DIR = path.dirname(fileURLToPath(import.meta.url));
 const CONFIG_PATH = process.env.CLAB_PLUGIN_HOST_CONFIG || path.join(HOST_DIR, 'plugins.json');
-const SERVER_INFO = { name: '@clab/node-host', version: '0.1.0' };
+const SERVER_INFO = { name: '@clab/node-host', version: '0.2.0' };
 const DEFAULT_PROTOCOL_VERSION = '2024-11-05';
 const SUPPORTED_PROTOCOL_VERSIONS = ['2024-11-05', '2025-03-26', '2025-06-18'];
 
@@ -63,6 +74,11 @@ for (const level of ['log', 'info', 'debug', 'trace']) {
 const tools = new Map();
 // Manifest and plugin load failures, surfaced by the host_status tool.
 const loadErrors = [];
+// Prompt fragments and UI slot entries contributed by plugins, plus the
+// disposers registered through ctx.effect / ctx.on.
+const prompts = [];
+const slots = [];
+const cleanups = [];
 
 function toolList() {
   return Array.from(tools.values(), (tool) => ({
@@ -107,11 +123,162 @@ function createContext(plugin) {
     log: (...args) => log('info', '[' + plugin.id + ']', ...args),
     warn: (...args) => log('warn', '[' + plugin.id + ']', ...args),
     tool: (name, schema, handler) => registerTool(plugin.id, name, schema, handler),
-    // FUTURE: filled in by the LLM / prompt / slot bridges.
+    prompt: {
+      append: (text) => {
+        if (typeof text !== 'string' || text.trim().length === 0) {
+          throw new TypeError('ctx.prompt.append(text): text must be a non-empty string');
+        }
+        prompts.push({ pluginId: plugin.id, text });
+      },
+      register: (handler) => {
+        if (typeof handler !== 'function') {
+          throw new TypeError('ctx.prompt.register(fn): fn must be a function');
+        }
+        prompts.push({ pluginId: plugin.id, handler });
+      },
+    },
+    slot: {
+      register: (slotId, entry) => registerSlot(plugin.id, slotId, entry),
+    },
+    effect: (dispose) => {
+      if (typeof dispose === 'function') cleanups.push(dispose);
+    },
+    on: (event, handler) => {
+      if (event === 'dispose' && typeof handler === 'function') cleanups.push(handler);
+    },
+    // FUTURE: filled in by the model bridge.
     llm: undefined,
-    prompt: undefined,
-    slot: undefined,
   };
+}
+
+function registerSlot(pluginId, slotId, entry) {
+  if (typeof slotId !== 'string' || slotId.length === 0) {
+    throw new TypeError('ctx.slot.register(slotId, entry): slotId must be a non-empty string');
+  }
+  const declared = typeof entry === 'string'
+    ? { text: entry }
+    : typeof entry === 'function'
+      ? { text: entry }
+      : entry;
+  if (!declared || typeof declared !== 'object') {
+    throw new TypeError('ctx.slot.register(' + slotId + '): entry must be a string or an object');
+  }
+  const handler = typeof declared.text === 'function' ? declared.text : null;
+  const text = typeof declared.text === 'string' ? declared.text : undefined;
+  if (!handler && (text === undefined || text.trim().length === 0)) {
+    throw new TypeError('ctx.slot.register(' + slotId + '): entry needs a text string or a function');
+  }
+  slots.push({
+    pluginId,
+    slotId,
+    text,
+    handler,
+    icon: typeof declared.icon === 'string' ? declared.icon : undefined,
+    order: Number.isFinite(declared.order) ? declared.order : 0,
+  });
+}
+
+function requestContext(args) {
+  const source = args && typeof args === 'object' ? args : {};
+  const read = (key) => (typeof source[key] === 'string' ? source[key] : '');
+  return {
+    model: read('model'),
+    providerId: read('provider_id'),
+    assistantId: read('assistant_id'),
+    conversationId: read('conversation_id'),
+    userText: read('user_text'),
+    now: new Date().toISOString(),
+  };
+}
+
+// The manifest may carry the user's per-assistant selection; null means it does
+// not, and every loaded plugin then contributes everywhere.
+let activation = null;
+
+function hasKey(object, key) {
+  return Object.prototype.hasOwnProperty.call(object, key);
+}
+
+// Mirrors the app: an assistant's own selection wins, otherwise the global
+// selection applies. An empty set means nothing is selected for that scope.
+function activePluginIds(assistantId) {
+  if (!activation) return null;
+  const key = typeof assistantId === 'string' && assistantId && hasKey(activation, assistantId)
+    ? assistantId
+    : '__global__';
+  if (!hasKey(activation, key)) return new Set();
+  const ids = activation[key];
+  return new Set(Array.isArray(ids) ? ids.filter((id) => typeof id === 'string') : []);
+}
+
+function collectText(value) {
+  const list = Array.isArray(value) ? value : [value];
+  return list.filter((each) => typeof each === 'string' && each.trim().length > 0);
+}
+
+async function promptContributions(args) {
+  const ctx = requestContext(args);
+  const active = activePluginIds(args && args.assistant_id);
+  const items = [];
+  const errors = [];
+  for (const entry of prompts) {
+    if (active && !active.has(entry.pluginId)) continue;
+    try {
+      const value = entry.text !== undefined ? entry.text : await entry.handler(ctx);
+      for (const text of collectText(value)) items.push({ plugin_id: entry.pluginId, text });
+    } catch (error) {
+      errors.push({ plugin_id: entry.pluginId, error: describeError(error) });
+      log('error', '[' + entry.pluginId + '] prompt contributor failed: ' + describeError(error));
+    }
+  }
+  return { system_append: items.map((each) => each.text).join('\n\n'), items, errors };
+}
+
+async function slotEntries(args) {
+  const ctx = requestContext(args);
+  const wanted = args && typeof args.slot_id === 'string' && args.slot_id ? args.slot_id : null;
+  const active = activePluginIds(args && args.assistant_id);
+  const out = [];
+  const errors = [];
+  for (const entry of slots) {
+    if (wanted && entry.slotId !== wanted) continue;
+    if (active && !active.has(entry.pluginId)) continue;
+    try {
+      const value = entry.handler ? await entry.handler(ctx) : entry.text;
+      const list = Array.isArray(value) ? value : [value];
+      for (const each of list) {
+        if (typeof each === 'string') {
+          if (each.trim().length === 0) continue;
+          out.push({ plugin_id: entry.pluginId, slot_id: entry.slotId, text: each, icon: entry.icon, order: entry.order });
+          continue;
+        }
+        if (!each || typeof each !== 'object' || typeof each.text !== 'string' || each.text.trim().length === 0) continue;
+        out.push({
+          plugin_id: entry.pluginId,
+          slot_id: entry.slotId,
+          text: each.text,
+          icon: typeof each.icon === 'string' ? each.icon : entry.icon,
+          order: Number.isFinite(each.order) ? each.order : entry.order,
+        });
+      }
+    } catch (error) {
+      errors.push({ plugin_id: entry.pluginId, error: describeError(error) });
+      log('error', '[' + entry.pluginId + '] slot ' + entry.slotId + ' failed: ' + describeError(error));
+    }
+  }
+  out.sort((a, b) => a.order - b.order);
+  return { slots: out, errors };
+}
+
+async function runCleanups() {
+  for (const dispose of cleanups.reverse()) {
+    try {
+      await dispose();
+    } catch (error) {
+      log('warn', 'cleanup failed: ' + describeError(error));
+    }
+  }
+  cleanups.length = 0;
 }
 
 function describeError(error) {
@@ -147,6 +314,11 @@ async function loadPlugins() {
     : Array.isArray(manifest && manifest.plugins)
       ? manifest.plugins
       : [];
+
+  activation =
+    manifest && !Array.isArray(manifest) && manifest.activation && typeof manifest.activation === 'object'
+      ? manifest.activation
+      : null;
 
   for (let index = 0; index < entries.length; index += 1) {
     const item = entries[index];
@@ -189,8 +361,33 @@ registerTool('@clab/node-host', 'host_status', {
   hostDir: HOST_DIR,
   configPath: CONFIG_PATH,
   tools: Array.from(tools.keys()),
+  prompts: prompts.length,
+  slots: slots.length,
   loadErrors,
 }));
+
+registerTool('@clab/node-host', 'prompt_contributions', {
+  type: 'object',
+  properties: {
+    model: { type: 'string' },
+    provider_id: { type: 'string' },
+    assistant_id: { type: 'string' },
+    conversation_id: { type: 'string' },
+    user_text: { type: 'string' },
+  },
+  description: 'Collect the system-prompt fragments that loaded plugins contribute to one request.',
+}, async (args) => promptContributions(args));
+
+registerTool('@clab/node-host', 'slots_list', {
+  type: 'object',
+  properties: {
+    slot_id: { type: 'string' },
+    model: { type: 'string' },
+    assistant_id: { type: 'string' },
+    conversation_id: { type: 'string' },
+  },
+  description: 'List the UI slot entries that loaded plugins contribute.',
+}, async (args) => slotEntries(args));
 
 function toToolResult(value) {
   if (value && typeof value === 'object' && Array.isArray(value.content)) return value;
@@ -257,6 +454,7 @@ async function handle(message) {
       case 'prompts/list':
         return respond(id, { prompts: [] });
       case 'shutdown':
+        await runCleanups();
         return respond(id, null);
       default:
         if (method.startsWith('notifications/')) {

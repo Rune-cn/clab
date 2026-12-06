@@ -45,6 +45,8 @@ import '../../../core/models/plugin.dart';
 import '../../../core/providers/plugin_provider.dart';
 import '../../../core/plugins/lua_plugin_runtime.dart';
 import '../../../core/plugins/plugin_request_executor.dart';
+import '../../../core/providers/mcp_provider.dart';
+import '../../../core/services/node/plugin_host_bridge.dart';
 import '../../../core/providers/world_book_provider.dart';
 import '../../../core/services/api/builtin_tools.dart';
 import '../../../core/services/api/providers/claude/claude_container.dart';
@@ -2303,10 +2305,8 @@ class MessageBuilderService {
   }) async {
     try {
       final plugins = contextProvider.read<PluginProvider?>();
-      if (plugins == null) return;
-      await plugins.initialize();
-      final active = plugins.activesFor(assistantId);
-      if (active.isEmpty) return;
+      if (plugins != null) await plugins.initialize();
+      final active = plugins?.activesFor(assistantId) ?? const <PluginRecord>[];
       final userText = _lastUserText(apiMessages);
       final appends = <String>[];
       String? replacement;
@@ -2360,6 +2360,14 @@ class MessageBuilderService {
         prefix = prefix + (result.userPrefix ?? '');
         suffix = suffix + (result.userSuffix ?? '');
       }
+      final hostAppend = await _hostPromptContributions(
+        userText: userText,
+        model: model,
+        providerId: providerId,
+        assistantId: assistantId ?? '',
+        conversationId: conversationId,
+      );
+      if (hostAppend.isNotEmpty) appends.add(hostAppend);
       if (replacement != null) {
         _replaceSystemMessage(apiMessages, replacement);
       }
@@ -2375,6 +2383,31 @@ class MessageBuilderService {
       }
     } catch (e) {
       debugPrint('Plugin injection failed: $e');
+    }
+  }
+
+  /// System prompt text the workspace node host plugins contribute for this
+  /// request. Empty when the host is not installed or no JS plugin is loaded.
+  Future<String> _hostPromptContributions({
+    required String userText,
+    required String model,
+    required String providerId,
+    required String assistantId,
+    required String conversationId,
+  }) async {
+    try {
+      final mcpProvider = contextProvider.read<McpProvider?>();
+      if (mcpProvider == null) return '';
+      return await PluginHostBridge(provider: mcpProvider).promptContributions(
+        userText: userText,
+        model: model,
+        providerId: providerId,
+        assistantId: assistantId,
+        conversationId: conversationId,
+      );
+    } catch (e) {
+      debugPrint('Plugin host prompt contributions failed: $e');
+      return '';
     }
   }
 
