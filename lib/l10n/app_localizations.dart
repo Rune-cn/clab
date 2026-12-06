@@ -10138,7 +10138,7 @@ abstract class AppLocalizations {
   /// The app name 'Kelivo' displayed in the about page header and desktop home page.
   ///
   /// In en, this message translates to:
-  /// **'Kelivo'**
+  /// **'clab'**
   String get aboutPageAppName;
 
   /// Short tagline under the app name on the about page describing Kelivo as an open-source AI assistant.
@@ -22050,7 +22050,7 @@ abstract class AppLocalizations {
   /// Generic task title used in background notifications when privacy mode is on or the task has no title.
   ///
   /// In en, this message translates to:
-  /// **'Kelivo task'**
+  /// **'clab task'**
   String get backgroundTaskTitle;
 
   /// Background task outcome text indicating generation finished successfully.

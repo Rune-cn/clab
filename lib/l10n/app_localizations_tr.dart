@@ -5649,7 +5649,7 @@ class AppLocalizationsTr extends AppLocalizations {
       'Bu kapıdan zaten geçtiniz.';
 
   @override
-  String get aboutPageAppName => 'Kelivo';
+  String get aboutPageAppName => 'clab';
 
   @override
   String get aboutPageAppDescription => 'Açık kaynaklı AI asistanı';
@@ -12488,7 +12488,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get backgroundSettingsTitle => 'Arka plan görevleri';
 
   @override
-  String get backgroundTaskTitle => 'Kelivo görevi';
+  String get backgroundTaskTitle => 'clab görevi';
 
   @override
   String get backgroundCompleted => 'Oluşturma tamamlandı';

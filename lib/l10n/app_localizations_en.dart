@@ -5604,7 +5604,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'You\'ve already been through this door.';
 
   @override
-  String get aboutPageAppName => 'Kelivo';
+  String get aboutPageAppName => 'clab';
 
   @override
   String get aboutPageAppDescription => 'Open-source AI Assistant';
@@ -12404,7 +12404,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backgroundSettingsTitle => 'Background tasks';
 
   @override
-  String get backgroundTaskTitle => 'Kelivo task';
+  String get backgroundTaskTitle => 'clab task';
 
   @override
   String get backgroundCompleted => 'Generation complete';

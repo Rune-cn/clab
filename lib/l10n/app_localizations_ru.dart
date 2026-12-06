@@ -5681,7 +5681,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Вы уже проходили через эту дверь.';
 
   @override
-  String get aboutPageAppName => 'Kelivo';
+  String get aboutPageAppName => 'clab';
 
   @override
   String get aboutPageAppDescription => 'Открытый ИИ-ассистент';
@@ -12589,7 +12589,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get backgroundSettingsTitle => 'Фоновые задачи';
 
   @override
-  String get backgroundTaskTitle => 'Задача Kelivo';
+  String get backgroundTaskTitle => 'Задача clab';
 
   @override
   String get backgroundCompleted => 'Генерация завершена';

@@ -5470,7 +5470,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get aboutPageKelivoSearchAlreadyUnlocked => '이미 이 문을 열어본 적이 있습니다.';
 
   @override
-  String get aboutPageAppName => 'Kelivo';
+  String get aboutPageAppName => 'clab';
 
   @override
   String get aboutPageAppDescription => '오픈소스 AI 어시스턴트';
@@ -12043,7 +12043,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get backgroundSettingsTitle => '백그라운드 작업';
 
   @override
-  String get backgroundTaskTitle => 'Kelivo 작업';
+  String get backgroundTaskTitle => 'clab 작업';
 
   @override
   String get backgroundCompleted => '생성 완료';
