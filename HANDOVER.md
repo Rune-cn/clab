@@ -447,6 +447,48 @@ DSH 插件本体是 cordis 包（JS），Android 上没有 Node 就永远跑不�
 
 ---
 
+### 1.15 工作区 Node 运行时第二阶段：安装入口、JS 包落库、启动前同步（2026-12-06）
+
+§1.14.4 里留的两个未接线项（没有 UI 调安装、plugins.json 没有同步通道）在阶段二接上了。这一节只记阶段二的东西；宿主脚本 host.mjs 的协议见 §1.14.1。
+
+#### 1.15.1 安装入口
+
+- 新文件 `lib/features/workspace/widgets/environment/node_runtime_row.dart`（197 行）：工作区环境页的一张 `IosNavRow`，标题 `nodeRuntimeTitle`、副标题 `nodeRuntimeSubtitle`，右侧显示 `nodeRuntimeInstalled('v22.23.5')` 或 `nodeRuntimeNotInstalled`，加一个 `FilledButton.tonal`（`nodeRuntimeInstall` / 已安装时 `nodeRuntimeReinstall`）。
+- 点安装弹 `showAppDialog(dismissible: false, maxWidth: 340)`，内部是 `ValueListenableBuilder<NodeInstallProgress>`：进度条值取 `NodeInstallProgress.fraction`（下载阶段有 content-length 时是确定值，否则不确定），下面一行阶段文案，六个 `NodeInstallPhase` 一一对应 `nodeRuntimePhasePreparing / Downloading / Verifying / Extracting / Host / Done`。
+- `install(force: _status.installed)`：已安装时点重装会真的重新下载，而不是走幂等短路。`NodeInstallException` 的 `code` 是字符串（不是枚举），直接塞进 `nodeRuntimeFailedToast(code)`，另外补一个 `on Object` 兜底，避免对话框卡死。
+- 构造参数 `NodeRuntimeRow({this.service})` 允许注入 `NodeRuntimeService`，为将来的 widget 测试留口；默认 `NodeRuntimeService()`。
+- 挂在 `environment_pane.dart` 的 `_StatusCard` 信息行末尾（arch 那行之后，加 `IosRowDivider()` 与 `NodeRuntimeRow()`，共 +3 行）。没有 rootfs 时 `status()` 报 absent，行照样渲染，不抛异常。
+
+#### 1.15.2 插件包文件落库
+
+阶段一只能存 Lua 脚本正文，JS 插件 import 不到自己的其他文件。现在：
+
+- `PluginRecord` 与 `PluginBundle` 各加 `Map<String, String> files`（包内相对路径 → UTF-8 文本，JSON key `files`，默认空 map，copyWith/fromJson/toJson 全部带）。
+- `PluginBundleCodec.decodeZip` 在解包时收集值得留的文本文件：`.js/.mjs/.cjs/.json/.md/.markdown/.svg/.txt/.yaml/.yml`，单文件 ≤ 512 KiB，最多 64 个（`_textFiles`）。二进制（png 图标等）仍走 manifest 的 icon，不进 files。
+- `encodeZip` 先写 manifest/locale/icon/详情/README，再写 `bundle.files`，`addText` 里的 `written` 集合保证已写过的路径（入口脚本）不被覆盖 —— 即 manifest 与 `bundle.script` 仍然是权威。
+- `PluginProvider.install` 把 `bundle.files` 抄进记录，导入/导出往返后 JS 包仍完整。
+
+#### 1.15.3 启动前同步 plugins.json
+
+- `NodeRuntimeService.syncPlugins(List<PluginRecord>)`（node_runtime.dart，约 +76 行）：取 rootfs → 确保 `/root/.clab/plugin-host` 存在 → 对每个 `enabled` 且入口以 `.js/.mjs/.cjs` 结尾、且在 `files` 里的插件，把它的文本文件按包内路径写到 `/root/.clab/plugin-host/plugins/<id>/…`（id 用 `_safeSegment` 过滤非法字符，路径用 `_packageRelative` 挡绝对路径/盘符/.. 逃逸，再 `p.isWithin` 复核）→ 把不再启用的插件目录删掉 → 重写 `plugins.json`。
+- `plugins.json` 每条是 `{'id', 'entry', 'enabled': true, 'config': plugin.values}` —— 宿主把 `config` 原样交给 `apply(ctx)`，所以插件详情页里改的设置值会传到 JS 侧。
+- `mcp_provider.dart` 在 `requireWorkspaceStdioCommand` 之前插入：当 `_normalizeBuiltinId(server.id) == _nodeHostServerId` 时 `await NodeRuntimeService().syncPlugins(await PluginStore(preferences).getAll())`，异常只 `debugPrint`（同步失败不应该让 MCP 连接整体失败，宿主会自己报 loadErrors）。
+- 只同步 JS 入口的插件：Lua 插件继续走应用内的 `LuaPluginRuntime`，不会被写进工作区。
+
+#### 1.15.4 验收
+
+- `dart analyze --fatal-infos lib test` → `No issues found!`。
+- 测试分两批跑（一次跑全会把 flutter_tester 卡死，日志停在 `loading plugin_store_test.dart` 后不再前进，进程里只剩两个 120 MB 的 dartvm；`job_kill` 后分批就正常）：
+  - 批 A `test/core/plugins/plugin_bundle_dsh_test.dart test/core/models/plugin_test.dart test/core/services/node` → 33 通过。
+  - 批 B `test/core/services/plugin_store_test.dart test/core/services/mcp test/core/plugins/plugin_registry_market_test.dart` → 228 通过、1 跳过。
+- 新增测试：`test/core/services/node/plugin_host_sync_test.dart`（3 条：写入启用的 JS 包并在 plugins.json 列出 config、跳过停用/Lua/入口缺失的包、停用后删掉旧目录）与 `plugin_bundle_dsh_test.dart` 里的一条 zip 往返（`a JS package keeps its source files through a zip round trip`）。
+
+#### 1.15.5 已知限制
+
+- 新建/编辑插件页仍然只产出 Lua 脚本；要装 JS 插件得导入含 `index.js` 的包（`plugin_scaffold` 的 `with_tool` 变体就给了一份）。
+- JS 插件没有「试运行」：宿主只在启动时加载，`plugin_try_load` 只做静态检查。
+- 宿主进程是随着 `@clab/node-host` 这个 MCP 服务器连上才启动的；服务器默认停用，得用户在 MCP 设置里自己打开。
+- 同步只写文本文件，二进制资源（图片等）不会进工作区。
 ## 2. 产品能力（读懂这个仓库的前提）
 
 ### 2.1 模型与供应商
