@@ -430,6 +430,8 @@ Windows 上必须绕过的 7 个坑（前 6 条都不改仓库，第 6 条已用
 SHA256 `5269ED6FA7337040514E06D41F7C95C91EF07EB34A20EC1EF42B956BEF0448D6`；
 副本 `D:\dev\artifacts\clab-1.3.8-release.apk` 与 `C:\Users\Administrator\Downloads\2\clab-1.3.8-release.apk`。
 
+显示名统一为 clab 后（3e80d077a）再次打包：129,853,528 字节，SHA256 `BC8F920DFE2E06488A1985CB4198E1836AAC723D23F9A9BB8DB2D51C2ECD78EA`，副本为 `clab-1.3.8-release-debrand-clabname.apk`（D:\dev\artifacts）以及 `C:\Users\Administrator\Downloads\2\clab-1.3.8-release.apk`；aapt2 的 application-label 与 apksigner 的签名信息同下。
+
 去品牌化后（34bbefbc1）重新打包：129,852,360 字节，SHA256 `C9C7A17920BE50EFAE070C0979388E7E684CE19707E0005B94CE19920513D2DA`，副本为 `clab-1.3.8-release-debrand.apk`（同目录）。AOT 快照里 `discord.gg`、`Chevey339/kelivo` 已为 0 命中；`psycheas.top` 仍有 6 处来自功能接口而非页面入口：`lib/shared/widgets/update_required_screen.dart:17`（强更页的转换工具）、`lib/core/services/backup/import_toolbox.dart:10`（工具箱导入）、`lib/core/services/search/providers/kelivo_search_service.dart:67`（搜索后端）、`lib/core/services/api_key_manager.dart:112` 与 `lib/core/providers/settings_provider.dart:8118`（中转 API 兜底）。
 
 实测结果：
