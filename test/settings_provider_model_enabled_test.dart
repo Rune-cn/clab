@@ -75,9 +75,14 @@ void main() {
           'provider_configs_v1': jsonEncode({
             config.id: config.toJson(),
             'other': config.copyWith(id: 'other', enabled: false).toJson(),
-            'Sean AI': ProviderConfig.defaultsFor(
-              'Sean AI',
-            ).copyWith(enabled: false).toJson(),
+            'Disabled Relay': ProviderConfig(
+              id: 'Disabled Relay',
+              enabled: false,
+              name: 'Disabled Relay',
+              apiKey: '',
+              baseUrl: 'https://relay.example.test/v1',
+              models: ['keep', 'hide'],
+            ).toJson(),
           }),
         },
       );

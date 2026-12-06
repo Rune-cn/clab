@@ -367,19 +367,11 @@ class _DesktopProvidersBodyState extends State<_DesktopProvidersBody> {
     List<({String name, String key})> base() => [
       (name: 'OpenAI', key: 'OpenAI'),
       (name: 'Gemini', key: 'Gemini'),
-      (name: 'STA1N API', key: 'STA1N API'),
       (name: 'OpenRouter', key: 'OpenRouter'),
       (name: 'KelivoIN', key: 'KelivoIN'),
-      (name: '10dian-API', key: '10dian-API'),
-      (name: 'Sean AI', key: 'Sean AI'),
       (name: 'DeepSeek', key: 'DeepSeek'),
       (name: l10n.providersPageSiliconFlowName, key: 'SiliconFlow'),
       (name: 'AIhubmix', key: 'AIhubmix'),
-      (name: '随想AI中转站', key: '随想AI中转站'),
-      (name: 'Mumu API', key: 'Mumu API'),
-      (name: '芯云', key: '芯云'),
-      (name: 'MaruCode', key: 'MaruCode'),
-      (name: '砂糖酒馆', key: '砂糖酒馆'),
       (name: 'Vercel AI Gateway', key: 'Vercel'),
       (name: 'Tensdaq', key: 'Tensdaq'),
       (name: l10n.providersPageAliyunName, key: 'Aliyun'),
@@ -1472,132 +1464,6 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
                                 ..onTap = () async {
                                   final uri = Uri.parse(
                                     'https://siliconflow.cn',
-                                  );
-                                  try {
-                                    final ok = await launchUrl(
-                                      uri,
-                                      mode: LaunchMode.externalApplication,
-                                    );
-                                    if (!ok) {
-                                      await launchUrl(uri);
-                                    }
-                                  } catch (_) {
-                                    await launchUrl(uri);
-                                  }
-                                },
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-              ],
-
-              if (widget.providerKey.toLowerCase() == '随想ai中转站') ...[
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: cs.primary.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: cs.primary.withValues(alpha: 0.35),
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '可靠高效的 API 中继服务，提供 Claude、Codex、Gemini 等中继服务。注重隐私·无数据倒卖·无模型掺水，充值额度 1:1，按量付费。多线路冗余、跨区域容灾、自动故障切换，长链路 SSE 不中断。',
-                        style: TextStyle(
-                          color: cs.onSurface.withValues(alpha: 0.8),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text.rich(
-                        TextSpan(
-                          text: '官网：',
-                          style: TextStyle(
-                            color: cs.onSurface.withValues(alpha: 0.8),
-                          ),
-                          children: [
-                            TextSpan(
-                              text: 'https://sui-xiang.com',
-                              style: TextStyle(
-                                color: cs.primary,
-                                fontWeight: AppFontWeights.emphasis,
-                              ),
-                              recognizer: TapGestureRecognizer()
-                                ..onTap = () async {
-                                  final uri = Uri.parse(
-                                    'https://sui-xiang.com',
-                                  );
-                                  try {
-                                    final ok = await launchUrl(
-                                      uri,
-                                      mode: LaunchMode.externalApplication,
-                                    );
-                                    if (!ok) {
-                                      await launchUrl(uri);
-                                    }
-                                  } catch (_) {
-                                    await launchUrl(uri);
-                                  }
-                                },
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-              ],
-
-              if (widget.providerKey.toLowerCase() == 'marucode') ...[
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: cs.primary.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: cs.primary.withValues(alpha: 0.35),
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '偶尔做做慈善的小破站 API，自营号池，主要提供 Codex、Claude Code、GPT Image 等主流模型。支持 Websocket 协议，明码标价(Codex 0.25x, CC 1.5x)，透明汇率(1:1)，新用户注册送 2 刀。',
-                        style: TextStyle(
-                          color: cs.onSurface.withValues(alpha: 0.8),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text.rich(
-                        TextSpan(
-                          text: '官网：',
-                          style: TextStyle(
-                            color: cs.onSurface.withValues(alpha: 0.8),
-                          ),
-                          children: [
-                            TextSpan(
-                              text: 'https://api.muteki.site',
-                              style: TextStyle(
-                                color: cs.primary,
-                                fontWeight: AppFontWeights.emphasis,
-                              ),
-                              recognizer: TapGestureRecognizer()
-                                ..onTap = () async {
-                                  final uri = Uri.parse(
-                                    'https://api.muteki.site/register?aff=kelivo&promo=kelivo',
                                   );
                                   try {
                                     final ok = await launchUrl(

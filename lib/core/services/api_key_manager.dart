@@ -38,60 +38,6 @@ class ApiKeyManager {
     95,
   ];
 
-  static const _seanTrialPayload = <int>[
-    24,
-    14,
-    65,
-    36,
-    33,
-    23,
-    62,
-    31,
-    31,
-    63,
-    50,
-    9,
-    92,
-    8,
-    40,
-    30,
-    24,
-    3,
-    32,
-    20,
-    89,
-    34,
-    21,
-    27,
-    4,
-    41,
-    45,
-    15,
-    78,
-    38,
-    40,
-    40,
-    93,
-    43,
-    58,
-    9,
-    40,
-    82,
-    47,
-    81,
-    70,
-    14,
-    14,
-    39,
-    57,
-    6,
-    37,
-    1,
-    29,
-    6,
-    27,
-  ];
-
   final Map<String, int> _roundRobinIndexMap = {}; // providerId -> index
   final Map<String, int> _keyUsageMap = {}; // keyId -> total uses (ephemeral)
 
@@ -110,11 +56,6 @@ class ApiKeyManager {
     }
     final payload = switch (uri.host) {
       'api.psycheas.top' => _kelivoPayload,
-      'speed.toter.me'
-          when provider.id == 'Sean AI' &&
-              provider.providerType == ProviderKind.openai &&
-              (uri.path == '/v1' || uri.path == '/v1/') =>
-        _seanTrialPayload,
       _ => null,
     };
     if (payload == null) return provider.apiKey;

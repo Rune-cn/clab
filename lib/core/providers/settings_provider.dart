@@ -123,19 +123,11 @@ class SettingsProvider extends ChangeNotifier {
   static const List<String> _builtInProviderKeysInOrder = [
     'OpenAI',
     'Gemini',
-    'STA1N API',
     'OpenRouter',
     'KelivoIN',
-    '10dian-API',
-    'Sean AI',
     'DeepSeek',
     'SiliconFlow',
     'AIhubmix',
-    '随想AI中转站',
-    'Mumu API',
-    '芯云',
-    'MaruCode',
-    '砂糖酒馆',
     'Vercel',
     'Tensdaq',
     'Aliyun',
@@ -1743,13 +1735,6 @@ class SettingsProvider extends ChangeNotifier {
       ensureProviderConfig('SiliconFlow', defaultName: 'SiliconFlow');
       ensureProviderConfig('AIhubmix', defaultName: 'AIhubmix');
     }
-    if (!_providerConfigs.containsKey('Sean AI')) {
-      ensureProviderConfig('Sean AI');
-      final seededConfigs = _providerConfigs.map(
-        (key, config) => MapEntry(key, config.toJson()),
-      );
-      await prefs.setString(_providerConfigsKey, jsonEncode(seededConfigs));
-    }
 
     final kelivo = _providerConfigs['KelivoIN'];
     final kelivoHost = Uri.tryParse(kelivo?.baseUrl ?? '')?.host.toLowerCase();
@@ -2936,13 +2921,7 @@ class SettingsProvider extends ChangeNotifier {
     ];
     for (final k in mergedDefault) {
       if (knownKeys.contains(k) && seen.add(k)) {
-        final previous = switch (k) {
-          'Sean AI' => nextOrder.indexOf('10dian-API'),
-          'Mumu API' => nextOrder.indexOf('随想AI中转站'),
-          '芯云' => nextOrder.indexOf('Mumu API'),
-          _ => -1,
-        };
-        nextOrder.insert(previous == -1 ? nextOrder.length : previous + 1, k);
+        nextOrder.add(k);
         changed = true;
       }
     }
@@ -8119,16 +8098,6 @@ class ProviderConfig {
     if (k.contains('openrouter')) return 'https://openrouter.ai/api/v1';
     if (k.contains('vercel')) return 'https://ai-gateway.vercel.sh/v1';
     if (k.contains('aihubmix')) return 'https://aihubmix.com/v1';
-    if (k.contains('sta1n')) return 'https://sta1n.ai/v1';
-    if (k.contains('10dian')) return 'https://api.10dianai.com/v1';
-    if (k == 'sean ai') return 'https://speed.toter.me/v1';
-    if (k == 'mumu api') return 'https://api.mutoken.top/v1';
-    if (k == '芯云') return 'https://xinyuntoken.com/v1';
-    if (k.contains('随想')) return 'https://sui-xiang.com/v1';
-    if (k.contains('marucode') || k.contains('muteki')) {
-      return 'https://api.muteki.site/v1';
-    }
-    if (k.contains('砂糖酒馆')) return 'https://ai.ota1245.top/v1';
     if (RegExp(r'qwen|aliyun|dashscope').hasMatch(k)) {
       return 'https://dashscope.aliyuncs.com/compatible-mode/v1';
     }
@@ -8164,7 +8133,6 @@ class ProviderConfig {
       if (s.contains('silicon')) return true;
       if (s.contains('openrouter')) return true;
       if (s.contains('kelivoin')) return true;
-      if (s == 'sean ai') return true;
       return false; // others disabled by default
     }
 
@@ -8289,14 +8257,8 @@ class ProviderConfig {
           baseUrl: _defaultBase(key),
           providerType: ProviderKind.openai,
           chatPath: '/chat/completions',
-          useResponseApi: lowerKey == 'marucode',
+          useResponseApi: false,
           models: switch (lowerKey) {
-            'sean ai' => const [
-              'deepseek-v4.1-flash',
-              'deepseek-v4-pro',
-              'gemini-3.1-pro',
-              '入梦 Flash',
-            ],
             'fal' => falModels.keys.toList(),
             'modelscope' => ModelScopeRegion.china.creationModels,
             'replicate' => [
@@ -8307,16 +8269,7 @@ class ProviderConfig {
           autoVersionDisabled: lowerKey == 'fal',
           avatarType: lowerKey == 'fal' ? 'icon' : null,
           avatarValue: lowerKey == 'fal' ? 'assets/icons/fal-color.svg' : null,
-          modelOverrides: lowerKey == 'sean ai'
-              ? const {
-                  '入梦 Flash': {
-                    'type': 'chat',
-                    'input': ['text', 'image'],
-                    'output': ['text'],
-                    'abilities': ['tool', 'reasoning'],
-                  },
-                }
-              : const {},
+          modelOverrides: const {},
           proxyEnabled: false,
           proxyHost: '',
           proxyPort: '8080',
@@ -8326,7 +8279,7 @@ class ProviderConfig {
           apiKeys: const [],
           keyManagement: const KeyManagementConfig(),
           aihubmixAppCodeEnabled: lowerKey.contains('aihubmix'),
-          balanceEnabled: lowerKey == 'marucode',
+          balanceEnabled: false,
           balanceApiPath: _defaultBalanceApiPath(key),
           balanceResultPath: _defaultBalanceResultPath(key),
           claudePromptCachingEnabled: false,
@@ -8336,7 +8289,6 @@ class ProviderConfig {
 
   static String _defaultBalanceApiPath(String key) {
     final k = key.toLowerCase();
-    if (k == 'marucode') return '/usage';
     if (k.contains('aihubmix')) return '/user/balance';
     if (k.contains('deepseek')) return '/user/balance';
     if (k.contains('openrouter')) return '/credits';
@@ -8349,7 +8301,6 @@ class ProviderConfig {
 
   static String _defaultBalanceResultPath(String key) {
     final k = key.toLowerCase();
-    if (k == 'marucode') return 'remaining';
     if (k.contains('aihubmix')) return 'balance_infos[0].total_balance';
     if (k.contains('deepseek')) return 'balance_infos[0].total_balance';
     if (k.contains('openrouter')) {

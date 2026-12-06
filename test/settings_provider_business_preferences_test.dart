@@ -89,134 +89,6 @@ void main() {
     expect(reloaded.providersOrder.take(2), <String>['Gemini', 'OpenAI']);
   });
 
-  test('fresh installations offer Sean AI without selecting a model', () async {
-    final settings = SettingsProvider(BusinessPreferences(repository));
-    addTearDown(settings.dispose);
-    await settings.loaded;
-
-    expect(settings.currentModelKey, isNull);
-    expect(settings.providerConfigs['Sean AI']?.enabled, isTrue);
-    expect(settings.providerConfigs['Sean AI']?.enabledModels, hasLength(4));
-
-    final reloaded = SettingsProvider(BusinessPreferences(repository));
-    addTearDown(reloaded.dispose);
-    await reloaded.loaded;
-
-    expect(reloaded.currentModelKey, isNull);
-  });
-
-  test(
-    'adds missing sponsors in place and preserves existing choices',
-    () async {
-      final openai = ProviderConfig.defaultsFor(
-        'OpenAI',
-      ).copyWith(models: ['gpt-4o']);
-      await repository.replaceSnapshot(
-        BusinessSettingsRouter.normalizeAndRoute({
-          'provider_configs_v1': jsonEncode({'OpenAI': openai.toJson()}),
-          'providers_order_v1': ['随想AI中转站', 'OpenAI', '10dian-API', 'Gemini'],
-          'selected_model_v1': 'OpenAI::gpt-4o',
-        }),
-      );
-      final settings = SettingsProvider(BusinessPreferences(repository));
-      addTearDown(settings.dispose);
-      await settings.loaded;
-
-      const sponsorOrder = [
-        '随想AI中转站',
-        'Mumu API',
-        '芯云',
-        'OpenAI',
-        '10dian-API',
-        'Sean AI',
-        'Gemini',
-      ];
-      expect(settings.providersOrder.take(sponsorOrder.length), sponsorOrder);
-      expect(settings.currentModelKey, 'OpenAI::gpt-4o');
-      expect(settings.providerConfigs['Sean AI']?.enabledModels.length, 4);
-
-      final sean = settings
-          .getProviderConfig('Sean AI')
-          .copyWith(enabled: false);
-      await settings.setProviderConfig('Sean AI', sean);
-      final reloaded = SettingsProvider(BusinessPreferences(repository));
-      addTearDown(reloaded.dispose);
-      await reloaded.loaded;
-
-      expect(reloaded.providersOrder.take(sponsorOrder.length), sponsorOrder);
-      expect(reloaded.currentModelKey, 'OpenAI::gpt-4o');
-      expect(reloaded.providerConfigs['Sean AI']?.enabled, isFalse);
-    },
-  );
-
-  test(
-    'replaces retired KelivoIN settings and persists the new provider',
-    () async {
-      final retired = ProviderConfig.defaultsFor('KelivoIN').copyWith(
-        baseUrl: 'https://text.pollinations.ai/openai',
-        apiKey: 'kelivo',
-        models: ['mistral', 'qwen-coder'],
-        modelOverrides: {
-          'mistral': {
-            'abilities': ['tool'],
-          },
-          'qwen-coder': {
-            'abilities': ['tool'],
-          },
-        },
-      );
-      final other = ProviderConfig.defaultsFor(
-        'OpenAI',
-      ).copyWith(apiKey: 'user-key', models: ['gpt-4o']);
-      await repository.replaceSnapshot(
-        BusinessSettingsRouter.normalizeAndRoute({
-          'provider_configs_v1': jsonEncode({
-            'KelivoIN': retired.toJson(),
-            'OpenAI': other.toJson(),
-          }),
-          'selected_model_v1': 'KelivoIN::mistral',
-          'title_model_v1': 'KelivoIN::qwen-coder',
-          'summary_model_v1': 'OpenAI::gpt-4o',
-          'pinned_models_v1': ['KelivoIN::mistral', 'OpenAI::gpt-4o'],
-          'reasoning_choice_by_model_v1': jsonEncode({
-            'KelivoIN::mistral': {'level': 'high'},
-            'OpenAI::gpt-4o': {'level': 'off'},
-          }),
-        }),
-      );
-
-      final settings = SettingsProvider(BusinessPreferences(repository));
-      await settings.loaded;
-      final expected = ProviderConfig.defaultsFor('KelivoIN');
-      expect(
-        settings.getProviderConfig('KelivoIN').toJson(),
-        expected.toJson(),
-      );
-      expect(settings.getProviderConfig('OpenAI').toJson(), other.toJson());
-      expect(settings.currentModelKey, isNull);
-      expect(settings.titleModelProvider, isNull);
-      expect(settings.summaryModelProvider, 'OpenAI');
-      expect(settings.pinnedModels, {'OpenAI::gpt-4o'});
-      expect(settings.reasoningChoiceFor('KelivoIN', 'mistral'), isNull);
-      expect(settings.reasoningChoiceFor('OpenAI', 'gpt-4o'), isNotNull);
-
-      final saved = BusinessPreferences(repository);
-      await saved.load();
-      final configs =
-          jsonDecode(saved.getString('provider_configs_v1')!) as Map;
-      expect(configs['KelivoIN'], expected.toJson());
-      expect(saved.getString('selected_model_v1'), isNull);
-      expect(saved.getString('title_model_v1'), isNull);
-
-      final reloaded = SettingsProvider(BusinessPreferences(repository));
-      await reloaded.loaded;
-      expect(
-        reloaded.getProviderConfig('KelivoIN').toJson(),
-        expected.toJson(),
-      );
-    },
-  );
-
   test(
     'keeps current KelivoIN customizations and other custom endpoints',
     () async {
@@ -292,19 +164,7 @@ void main() {
         'Grok',
         'ByteDance',
       ];
-      const migratedOrder = <String>[
-        ...legacyOrder,
-        'STA1N API',
-        '10dian-API',
-        'Sean AI',
-        '随想AI中转站',
-        'Mumu API',
-        '芯云',
-        'MaruCode',
-        '砂糖酒馆',
-        'Vercel',
-        'fal',
-      ];
+      const migratedOrder = <String>[...legacyOrder, 'Vercel', 'fal'];
       await repository.replaceSnapshot(
         BusinessSettingsRouter.normalizeAndRoute({
           'providers_order_v1': legacyOrder,
@@ -323,16 +183,6 @@ void main() {
       expect(vercel.balanceEnabled, isFalse);
       expect(vercel.balanceApiPath, '/credits');
       expect(vercel.balanceResultPath, 'balance');
-
-      final suixiang = settings.getProviderConfig('随想AI中转站');
-      expect(suixiang.enabled, isFalse);
-      expect(suixiang.providerType, ProviderKind.openai);
-      expect(suixiang.baseUrl, 'https://sui-xiang.com/v1');
-
-      final maruCode = settings.getProviderConfig('MaruCode');
-      expect(maruCode.enabled, isFalse);
-      expect(maruCode.providerType, ProviderKind.openai);
-      expect(maruCode.baseUrl, 'https://api.muteki.site/v1');
 
       final reloaded = SettingsProvider(BusinessPreferences(repository));
       await reloaded.loaded;
