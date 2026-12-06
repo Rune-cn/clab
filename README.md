@@ -1,29 +1,22 @@
 <div align="center">
 
-<img src="assets/app_icon.png" alt="Kelivo" width="112" />
+<img src="assets/app_icon.png" alt="clab" width="112" />
 
-# Kelivo
+# clab
 
-**An open-source LLM client for mobile and desktop.**
+**An open-source LLM client for mobile and desktop — a fork of [Kelivo](https://github.com/Chevey339/kelivo).**
 
 Use every major model in one app, give it a workspace to get real work done, and keep your data on your own device.
 
 <p>
-  <a href="https://github.com/Chevey339/kelivo/releases/latest"><img src="https://img.shields.io/github/v/release/Chevey339/kelivo?style=flat-square&amp;label=release" alt="Latest release" /></a>
-  <a href="https://github.com/Chevey339/kelivo/releases"><img src="https://img.shields.io/github/downloads/Chevey339/kelivo/total?style=flat-square" alt="Downloads" /></a>
-  <a href="https://github.com/Chevey339/kelivo/stargazers"><img src="https://img.shields.io/github/stars/Chevey339/kelivo?style=flat-square" alt="Stars" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/Chevey339/kelivo?style=flat-square" alt="License" /></a>
+  <a href="https://github.com/Rune-cn/clab/releases/latest"><img src="https://img.shields.io/github/v/release/Rune-cn/clab?style=flat-square&amp;label=release" alt="Latest release" /></a>
+  <a href="https://github.com/Rune-cn/clab/releases"><img src="https://img.shields.io/github/downloads/Rune-cn/clab/total?style=flat-square" alt="Downloads" /></a>
+  <a href="https://github.com/Rune-cn/clab/stargazers"><img src="https://img.shields.io/github/stars/Rune-cn/clab?style=flat-square" alt="Stars" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/Rune-cn/clab?style=flat-square" alt="License" /></a>
   <a href="https://flutter.dev"><img src="https://img.shields.io/badge/built%20with-Flutter-02569B?style=flat-square&amp;logo=flutter&amp;logoColor=white" alt="Built with Flutter" /></a>
 </p>
 
-<p>
-  <a href="https://discord.gg/Tb8DyvvV5T"><img src="https://img.shields.io/badge/Discord-5865F2?style=for-the-badge&amp;logo=discord&amp;logoColor=white" alt="Discord" /></a>
-  <a href="https://qm.qq.com/q/OQaXetKssC"><img src="https://img.shields.io/badge/QQ%20Group-0366CC?style=for-the-badge&amp;logo=qq&amp;logoColor=white" alt="QQ Group" /></a>
-</p>
-
-<a href="https://trendshift.io/repositories/15452?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-15452" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/15452" alt="Chevey339%2Fkelivo | Trendshift" width="250" height="55"/></a>
-
-[Website](https://kelivo.psycheas.top) · [User Guide](https://kelivo.psycheas.top/guide) · [Download](#-download) · [Report an Issue](https://github.com/Chevey339/kelivo/issues)
+Package `app.clab` · [Download](#-download) · [Report an Issue](https://github.com/Rune-cn/clab/issues)
 
 **English** · [简体中文](README_ZH_CN.md)
 
@@ -31,65 +24,26 @@ Use every major model in one app, give it a workspace to get real work done, and
 
 ## 💡 Overview
 
-Kelivo is a cross-platform LLM client built with Flutter for Android, iOS, macOS, Windows and Linux. Connect your own API keys or sign in with a supported subscription, and switch between OpenAI, Gemini, Claude, DeepSeek, OpenRouter and any OpenAI-compatible service without switching apps.
+clab is a cross-platform LLM client built with Flutter for Android, iOS, macOS, Windows and Linux, forked from Kelivo. Connect your own API keys or sign in with a supported subscription, and switch between OpenAI, Gemini, Claude, DeepSeek, OpenRouter and any OpenAI-compatible service without switching apps.
 
-Kelivo goes beyond chat. Models can search the web, call MCP servers, follow skills and remember what matters to you. Bind a conversation to a **workspace** and the model can read and edit files and run commands: inside a Linux sandbox on your phone, or in a native shell on your computer.
+clab goes beyond chat. Models can search the web, call MCP servers, follow skills and remember what matters to you. Bind a conversation to a **workspace** and the model can read and edit files and run commands: inside a Linux sandbox on your phone, or in a native shell on your computer.
 
-Conversations, settings and files are stored locally. Kelivo has no account system of its own; back up to WebDAV or S3-compatible storage whenever you choose.
+Conversations, settings and files are stored locally. clab has no account system of its own; back up to WebDAV or S3-compatible storage whenever you choose.
 
-## 💖 Sponsors
+## 🍴 What this fork changes
 
-<table>
-<tr>
-<td width="180" align="center" valign="middle">
-  <a href="https://sta1n.ai/"><img src="docs/sponsors/sta1n.png" alt="STA1N API" width="150"></a><br />
-  <b><a href="https://sta1n.ai/">STA1N API🍪</a></b>
-</td>
-<td valign="middle">Thanks to <a href="https://sta1n.ai/">STA1N API🍪</a> for sponsoring Kelivo! An API service focused on roleplay (RP) and character chat.</td>
-</tr>
-<tr>
-<td width="180" align="center" valign="middle">
-  <a href="https://api.10dianai.com"><img src="docs/sponsors/10dian.png" alt="10dian-API" width="150"></a><br />
-  <b><a href="https://api.10dianai.com">10dian-API</a></b>
-</td>
-<td valign="middle">Thanks to <a href="https://api.10dianai.com">10dian-API</a> for sponsoring Kelivo! 10dian-API provides secure, fast and stable API services for developers and AI enthusiasts, with transparent, affordable pricing and a focus on user experience. It promises 100% genuine models with no substitution. One key to unlock a world of AI!</td>
-</tr>
-<tr>
-<td width="180" align="center" valign="middle">
-  <a href="https://go.toter.me/?from=kelivo"><img src="docs/sponsors/sean-ai.png" alt="Sean AI" width="150"></a><br />
-  <b><a href="https://go.toter.me/?from=kelivo">Sean AI</a></b>
-</td>
-<td valign="middle">Thanks to <a href="https://go.toter.me/?from=kelivo">Sean AI</a> for sponsoring Kelivo! Start chatting with 20 free requests in Kelivo without signing up or entering an API key. Sean AI offers Rumeng (入梦), DeepSeek, Gemini, Claude, and other popular models for companionship, creative writing, and everyday chat. Sign up and check in daily for free credits, or <a href="https://go.toter.me/buy?from=kelivo">get a monthly plan</a> for unlimited chats.</td>
-</tr>
-<tr>
-<td width="180" align="center" valign="middle">
-  <a href="https://sui-xiang.com"><img src="docs/sponsors/suixiang.jpg" alt="随想AI中转" width="150"></a><br />
-  <b><a href="https://sui-xiang.com">随想AI中转</a></b>
-</td>
-<td valign="middle">感谢<a href="https://sui-xiang.com">随想AI中转</a>对本项目的赞助！随想AI中转 是一家可靠高效的 API 中继服务提供商，提供 Claude、Codex、Gemini 等的中继服务。注重隐私的中转站·无数据倒卖·无模型掺水，隐私，透明，极速售后。新账户注册每日签到就送 0.5 元测试额度，充值额度 1:1，无需订阅，按量付费。多线路冗余、跨区域容灾、自动故障切换，长链路 SSE 不中断。99.9% 可用性，关键调用从不掉队。</td>
-</tr>
-<tr>
-<td width="180" align="center" valign="middle">
-  <a href="https://api.mutoken.top"><img src="docs/sponsors/mumu-api.png" alt="Mumu API" width="150"></a><br />
-  <b><a href="https://api.mutoken.top">Mumu API</a></b>
-</td>
-<td valign="middle">Thanks to <a href="https://api.mutoken.top">Mumu API</a> for sponsoring Kelivo! Mumu API offers direct, stable access to genuine GPT, Claude, Gemini, and other leading models, with transparent 1:1 credit conversion and no conversation storage.<br />Enter <code>kelivo</code> to claim exclusive limited-time credits!</td>
-</tr>
-<tr>
-<td width="180" align="center" valign="middle">
-  <a href="https://api.muteki.site/register?aff=kelivo&promo=kelivo"><img src="docs/sponsors/marucode.jpg" alt="MaruCode" width="150"></a>
-</td>
-<td valign="middle"><b><a href="https://api.muteki.site/register?aff=kelivo&promo=kelivo">MaruCode</a></b> 是一家偶尔做做慈善的小破站 API，自营号池，已运营半年有余。本站不搞充值营销套路，主要提供 Codex（GPT 6.2 Astra Sol 等）、Claude Code（Claude Fable 5.2、Opus 5.5 等）、GPT Image 2.6 等主流模型，独家支持 WebSocket 协议，Cache Hit 90%+，明码标价（Codex 0.3x，CC 1.7x）。站内 3K 人，欢迎学校、企业、工作室和个人对接。<a href="https://images-2.muteki.site">生图工作台🖼️</a></td>
-</tr>
-<tr>
-<td width="180" align="center" valign="middle">
-  <b><a href="https://ai.ota1245.top/">砂糖酒馆</a></b>
-</td>
-<td valign="middle">Thanks to <a href="https://ai.ota1245.top/">砂糖酒馆</a> for sponsoring Kelivo! Focused on character chat with transparent, per-request pricing. Offers mainstream text models including Gemini, Claude, DeepSeek and GLM, plus NAI image generation, TTS and video models. Prioritizes privacy, with no data reselling or model substitution, and a 1:1 recharge credit ratio. <a href="https://www.16688.com.cn/shop/S929990">Purchase credits</a>.</td>
-</tr>
-</table>
+clab tracks [Chevey339/kelivo](https://github.com/Chevey339/kelivo) and keeps the upstream feature set. The differences are branding and distribution:
 
-If Kelivo is useful to you, you can also [support the project on WeChat](docx/sponsor.jpg).
+| Area | In this fork |
+| --- | --- |
+| Android package / Apple bundle id | `app.clab` (`app.clab.ShareExtension`, `app.clab.GenerationActivityExtension`, `app.clab.RunnerTests`) |
+| Display name | clab |
+| Sponsors | the sponsor cards on the provider page, the Sponsor page and its settings entry are removed |
+| Links | upstream website, user guide, QQ group and Discord entries are removed; GitHub links point at this repository |
+| Update check | reads `https://api.github.com/repos/Rune-cn/clab/releases/latest` and downloads from this repository's releases |
+| Signing | Android release builds are signed with this fork's own keystore |
+
+Upstream-only distribution channels (App Store, TestFlight, HarmonyOS build) are not republished here.
 
 ## 📸 Screenshots
 
@@ -102,18 +56,17 @@ If Kelivo is useful to you, you can also [support the project on WeChat](docx/sp
 
 ## 🚀 Download
 
-| Platform | Get Kelivo | Package | Requirements |
+| Platform | Get clab | Package | Requirements |
 | --- | --- | --- | --- |
-| iOS / iPadOS | [App Store](https://apps.apple.com/us/app/kelivo/id6752122930) · [TestFlight](https://testflight.apple.com/join/erbGGykR) (beta) | App Store, or unsigned IPA in [Releases](https://github.com/Chevey339/kelivo/releases/latest) | iOS 15.0 or later |
-| Android | [GitHub Releases](https://github.com/Chevey339/kelivo/releases/latest) | APK (`arm64-v8a`, `armeabi-v7a`, `x86_64`) | Android 7.0 or later |
-| macOS | [GitHub Releases](https://github.com/Chevey339/kelivo/releases/latest) | DMG | macOS 12.0 or later, Apple silicon or Intel |
-| Windows | [GitHub Releases](https://github.com/Chevey339/kelivo/releases/latest) | Installer (`setup.exe`) or portable ZIP | Windows 10 or 11 |
-| Linux | [GitHub Releases](https://github.com/Chevey339/kelivo/releases/latest) | AppImage, DEB, RPM, tar.gz | x86_64 |
-| HarmonyOS | [kelivo-ohos](https://github.com/Chevey339/kelivo-ohos) | Maintained in a separate repository | — |
+| Android | [Releases](https://github.com/Rune-cn/clab/releases) | APK (`arm64-v8a`, `armeabi-v7a`, `x86_64`) | Android 7.0 or later |
+| iOS / iPadOS | build from source | unsigned IPA from Xcode, signed with your own certificate | iOS 15.0 or later |
+| macOS | build from source | DMG from Xcode, signed with your own certificate | macOS 12.0 or later, Apple silicon or Intel |
+| Windows | build from source | `flutter build windows` | Windows 10 or 11 |
+| Linux | build from source | `flutter build linux` | x86_64 |
+
+Only the Android build is produced by this fork today; the other platforms build from source with the toolchain below.
 
 Linux uses the system player for video playback. Install `ffmpeg` for video covers with AppImage or tar.gz builds.
-
-The [download page](https://kelivo.psycheas.top/downloads) on the website lists the same builds.
 
 ## 🧭 Getting Started
 
@@ -121,15 +74,13 @@ The [download page](https://kelivo.psycheas.top/downloads) on the website lists 
 2. **Start a conversation.** Select a model from the input bar. Turn on web search, MCP servers, tools or reasoning for the current chat from the same bar.
 3. **Let the model work with files (optional).** Open **Settings → Workspace & environment** and create a workspace, then bind it to a conversation from the chat. On Android and iOS, install the Linux environment on the same page first; the iOS environment is bundled with the app, so nothing is downloaded.
 
-The [User Guide](https://kelivo.psycheas.top/guide) (Chinese) covers providers, memory, world books and more.
-
 ## ✨ Features
 
 ### 🧠 Models and Providers
 
 - **Native protocols**: OpenAI Chat Completions and Responses API, Google Gemini and Vertex AI, and Anthropic Claude, plus any OpenAI-compatible endpoint, including self-hosted models.
 - **Built-in presets** for OpenAI, Gemini, Claude, DeepSeek, OpenRouter, SiliconFlow, Alibaba Cloud, Zhipu AI, xAI, ByteDance and more.
-- **Account sign-in**: use a ChatGPT (Codex), Grok or Kimi Code account directly. Kelivo syncs the available models and shows your usage limits.
+- **Account sign-in**: use a ChatGPT (Codex), Grok or Kimi Code account directly. clab syncs the available models and shows your usage limits.
 - **Model capabilities**: set input and output modalities, tool use and reasoning per model. Choose a reasoning level from off to maximum, or set a custom token budget.
 - **Provider-side tools**, where supported: native web search, URL context, code execution, code interpreter and image generation.
 - **Multiple API keys** per provider, with round-robin, priority, least-used or random load balancing and automatic error tracking.
@@ -190,8 +141,8 @@ The [User Guide](https://kelivo.psycheas.top/guide) (Chinese) covers providers, 
 
 ### 🔗 System Integration
 
-- **Mobile**: generation continues in the background with completion notifications, Live Activities on iOS, and Live Updates or a floating status capsule on Android. Share text and files to Kelivo from other apps, or send selected text to it from the Android text selection menu.
-- **Desktop**: a multi-pane layout, customizable keyboard shortcuts including a global shortcut to show or hide Kelivo, system tray, drag-and-drop attachments, and window size and position restored between launches.
+- **Mobile**: generation continues in the background with completion notifications, Live Activities on iOS, and Live Updates or a floating status capsule on Android. Share text and files to clab from other apps, or send selected text to it from the Android text selection menu.
+- **Desktop**: a multi-pane layout, customizable keyboard shortcuts including a global shortcut to show or hide clab, system tray, drag-and-drop attachments, and window size and position restored between launches.
 
 ## 📊 Platform Differences
 
@@ -205,7 +156,7 @@ Most features work on every platform. These depend on the operating system:
 | Access to outside folders | Up to 10 mounted folders | Up to 10 mounted folders | Link any local folder |
 | MCP over STDIO | In sandbox | In sandbox | Native |
 | Scheduled tasks | ✓ | — | ✓ |
-| Background generation | Notification, Live Updates, floating capsule | Extra background time, Live Activities | While Kelivo is running |
+| Background generation | Notification, Live Updates, floating capsule | Extra background time, Live Activities | While clab is running |
 | Platform-specific device tools | Calendar, location, screen time | Calendar, location, weather, reminders, Health | — |
 | Global shortcut and system tray | — | — | ✓ |
 
@@ -222,8 +173,8 @@ On desktop, workspace commands run with your user account's permissions and are 
 - Android only: `python3`, `curl` and `tar`. The Gradle build downloads the PRoot binaries automatically.
 
 ```bash
-git clone https://github.com/Chevey339/kelivo.git
-cd kelivo
+git clone https://github.com/Rune-cn/clab.git
+cd clab
 flutter pub get
 flutter run
 ```
@@ -240,10 +191,9 @@ dart analyze --fatal-infos lib test
 flutter test
 ```
 
-- **Bug reports and feature requests**: use the [issue templates](https://github.com/Chevey339/kelivo/issues/new/choose).
+- **Bug reports and feature requests**: use the [issue templates](https://github.com/Rune-cn/clab/issues/new/choose).
 - **UI changes**: follow the UI guidelines in [AGENTS.md](AGENTS.md), including separate mobile and desktop layouts for new pages.
 - **Localization**: strings live in [`lib/l10n`](lib/l10n), with `app_en.arb` as the template. Run `flutter gen-l10n` after editing and commit the generated files.
-- **Questions and discussion**: join us on [Discord](https://discord.gg/Tb8DyvvV5T) or in the [QQ group](https://qm.qq.com/q/OQaXetKssC).
 
 ## 🙏 Acknowledgements
 
@@ -256,10 +206,6 @@ flutter test
 
 Full third-party notices for the sandbox components are in [`ios/sandbox/NOTICE`](ios/sandbox/NOTICE) and [`android/app/src/main/jniLibs/NOTICE`](android/app/src/main/jniLibs/NOTICE).
 
-## ⭐ Star History
-
-[![Star History Chart](https://api.star-history.com/svg?repos=Chevey339/kelivo&type=Date)](https://star-history.com/#Chevey339/kelivo&Date)
-
 ## 📄 License
 
-Kelivo is licensed under the [GNU Affero General Public License v3.0](LICENSE).
+clab is a fork of Kelivo and is licensed under the [GNU Affero General Public License v3.0](LICENSE).

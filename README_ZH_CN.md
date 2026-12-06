@@ -1,29 +1,22 @@
 <div align="center">
 
-<img src="assets/app_icon.png" alt="Kelivo" width="112" />
+<img src="assets/app_icon.png" alt="clab" width="112" />
 
-# Kelivo
+# clab
 
-**开源的 LLM 客户端，覆盖手机与桌面。**
+**开源的 LLM 客户端，覆盖手机与桌面——[Kelivo](https://github.com/Chevey339/kelivo) 的分支。**
 
 一个应用接入所有主流模型，给模型一个能真正做事的工作区，数据始终留在你自己的设备上。
 
 <p>
-  <a href="https://github.com/Chevey339/kelivo/releases/latest"><img src="https://img.shields.io/github/v/release/Chevey339/kelivo?style=flat-square&amp;label=release" alt="Latest release" /></a>
-  <a href="https://github.com/Chevey339/kelivo/releases"><img src="https://img.shields.io/github/downloads/Chevey339/kelivo/total?style=flat-square" alt="Downloads" /></a>
-  <a href="https://github.com/Chevey339/kelivo/stargazers"><img src="https://img.shields.io/github/stars/Chevey339/kelivo?style=flat-square" alt="Stars" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/Chevey339/kelivo?style=flat-square" alt="License" /></a>
+  <a href="https://github.com/Rune-cn/clab/releases/latest"><img src="https://img.shields.io/github/v/release/Rune-cn/clab?style=flat-square&amp;label=release" alt="Latest release" /></a>
+  <a href="https://github.com/Rune-cn/clab/releases"><img src="https://img.shields.io/github/downloads/Rune-cn/clab/total?style=flat-square" alt="Downloads" /></a>
+  <a href="https://github.com/Rune-cn/clab/stargazers"><img src="https://img.shields.io/github/stars/Rune-cn/clab?style=flat-square" alt="Stars" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/Rune-cn/clab?style=flat-square" alt="License" /></a>
   <a href="https://flutter.dev"><img src="https://img.shields.io/badge/built%20with-Flutter-02569B?style=flat-square&amp;logo=flutter&amp;logoColor=white" alt="Built with Flutter" /></a>
 </p>
 
-<p>
-  <a href="https://discord.gg/Tb8DyvvV5T"><img src="https://img.shields.io/badge/Discord-5865F2?style=for-the-badge&amp;logo=discord&amp;logoColor=white" alt="Discord" /></a>
-  <a href="https://qm.qq.com/q/OQaXetKssC"><img src="https://img.shields.io/badge/QQ%20%E7%BE%A4-0366CC?style=for-the-badge&amp;logo=qq&amp;logoColor=white" alt="QQ 群" /></a>
-</p>
-
-<a href="https://trendshift.io/repositories/15452?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-15452" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/15452" alt="Chevey339%2Fkelivo | Trendshift" width="250" height="55"/></a>
-
-[官网](https://kelivo.psycheas.top) · [使用手册](https://kelivo.psycheas.top/guide) · [下载](#-下载) · [反馈问题](https://github.com/Chevey339/kelivo/issues)
+包名 `app.clab` · [下载](#-下载) · [反馈问题](https://github.com/Rune-cn/clab/issues)
 
 [English](README.md) · **简体中文**
 
@@ -31,65 +24,26 @@
 
 ## 💡 简介
 
-Kelivo 是基于 Flutter 构建的跨平台 LLM 客户端，支持 Android、iOS、macOS、Windows 和 Linux。你可以填入自己的 API Key，也可以直接登录已支持的订阅账号，在同一个应用里使用 OpenAI、Gemini、Claude、DeepSeek、OpenRouter 以及任何 OpenAI 兼容服务。
+clab 是基于 Flutter 构建的跨平台 LLM 客户端，支持 Android、iOS、macOS、Windows 和 Linux，fork 自 Kelivo。你可以填入自己的 API Key，也可以直接登录已支持的订阅账号，在同一个应用里使用 OpenAI、Gemini、Claude、DeepSeek、OpenRouter 以及任何 OpenAI 兼容服务。
 
-Kelivo 不只是聊天。模型可以联网搜索、调用 MCP 服务器、按技能完成任务，并记住对你重要的信息。为对话绑定**工作区**后，模型还能读写文件、执行命令：在手机上运行于 Linux 沙盒中，在电脑上直接使用本机 Shell。
+clab 不只是聊天。模型可以联网搜索、调用 MCP 服务器、按技能完成任务，并记住对你重要的信息。为对话绑定**工作区**后，模型还能读写文件、执行命令：在手机上运行于 Linux 沙盒中，在电脑上直接使用本机 Shell。
 
-对话、设置和文件都保存在本地。Kelivo 没有自己的账号体系，需要时可以备份到 WebDAV 或 S3 兼容存储。
+对话、设置和文件都保存在本地。clab 没有自己的账号体系，需要时可以备份到 WebDAV 或 S3 兼容存储。
 
-## 💖 赞助
+## 🍴 本分支的改动
 
-<table>
-<tr>
-<td width="180" align="center" valign="middle">
-  <a href="https://sta1n.ai/"><img src="docs/sponsors/sta1n.png" alt="STA1N API" width="150"></a><br />
-  <b><a href="https://sta1n.ai/">STA1N API🍪</a></b>
-</td>
-<td valign="middle">感谢<a href="https://sta1n.ai/">STA1N API🍪</a>对 Kelivo 的赞助与支持！专注角色扮演（RP）的 API 服务，为角色聊天提供更多选择。</td>
-</tr>
-<tr>
-<td width="180" align="center" valign="middle">
-  <a href="https://api.10dianai.com"><img src="docs/sponsors/10dian.png" alt="10dian-API" width="150"></a><br />
-  <b><a href="https://api.10dianai.com">10dian-API</a></b>
-</td>
-<td valign="middle">感谢<a href="https://api.10dianai.com">10dian-API</a>对本项目的赞助！10dian-API 为广大开发者和玩家提供安全·快速·稳定的 API 服务，资费透明·价格低廉·体验至上，承诺 100% 不掺水。用一把钥匙，召唤全世界的 AI～</td>
-</tr>
-<tr>
-<td width="180" align="center" valign="middle">
-  <a href="https://go.toter.me/?from=kelivo"><img src="docs/sponsors/sean-ai.png" alt="Sean AI" width="150"></a><br />
-  <b><a href="https://go.toter.me/?from=kelivo">Sean AI</a></b>
-</td>
-<td valign="middle">感谢 <a href="https://go.toter.me/?from=kelivo">Sean AI</a> 对 Kelivo 的赞助！无需注册或填写密钥，打开 Kelivo 即可免费试聊 20 次。提供入梦、DeepSeek、Gemini、Claude 等热门模型，陪伴创作、日常畅聊都拿手。注册、每日签到可领免费额度，<a href="https://go.toter.me/buy?from=kelivo">官网包月</a>不限次数畅聊。</td>
-</tr>
-<tr>
-<td width="180" align="center" valign="middle">
-  <a href="https://sui-xiang.com"><img src="docs/sponsors/suixiang.jpg" alt="随想AI中转" width="150"></a><br />
-  <b><a href="https://sui-xiang.com">随想AI中转</a></b>
-</td>
-<td valign="middle">感谢<a href="https://sui-xiang.com">随想AI中转</a>对本项目的赞助！随想AI中转 是一家可靠高效的 API 中继服务提供商，提供 Claude、Codex、Gemini 等的中继服务。注重隐私的中转站·无数据倒卖·无模型掺水，隐私，透明，极速售后。新账户注册每日签到就送 0.5 元测试额度，充值额度 1:1，无需订阅，按量付费。多线路冗余、跨区域容灾、自动故障切换，长链路 SSE 不中断。99.9% 可用性，关键调用从不掉队。</td>
-</tr>
-<tr>
-<td width="180" align="center" valign="middle">
-  <a href="https://api.mutoken.top"><img src="docs/sponsors/mumu-api.png" alt="Mumu API" width="150"></a><br />
-  <b><a href="https://api.mutoken.top">Mumu API</a></b>
-</td>
-<td valign="middle">感谢 <a href="https://api.mutoken.top">Mumu API</a> 对 Kelivo 的赞助！Mumu API ——稳定直连、不掺水、不存对话的 1:1 透明汇率中转站，覆盖 GPT、Claude、Gemini 等主流模型。<br />输入 <code>kelivo</code> 即可领取专属限时额度！</td>
-</tr>
-<tr>
-<td width="180" align="center" valign="middle">
-  <a href="https://api.muteki.site/register?aff=kelivo&promo=kelivo"><img src="docs/sponsors/marucode.jpg" alt="MaruCode" width="150"></a>
-</td>
-<td valign="middle"><b><a href="https://api.muteki.site/register?aff=kelivo&promo=kelivo">MaruCode</a></b> 是一家偶尔做做慈善的小破站 API，自营号池，已运营半年有余。本站不搞充值营销套路，主要提供 Codex（GPT 6.2 Astra Sol 等）、Claude Code（Claude Fable 5.2、Opus 5.5 等）、GPT Image 2.6 等主流模型，独家支持 WebSocket 协议，Cache Hit 90%+，明码标价（Codex 0.3x，CC 1.7x）。站内 3K 人，欢迎学校、企业、工作室和个人对接。<a href="https://images-2.muteki.site">生图工作台🖼️</a></td>
-</tr>
-<tr>
-<td width="180" align="center" valign="middle">
-  <b><a href="https://ai.ota1245.top/">砂糖酒馆</a></b>
-</td>
-<td valign="middle">感谢<a href="https://ai.ota1245.top/">砂糖酒馆</a>对本项目的赞助！砂糖酒馆主营角色聊天，按次收费，价格透明。提供 Gemini、Claude、DeepSeek、GLM 等主流文本模型，以及 NAI 生图、TTS 和视频模型。注重隐私，无数据倒卖，无模型掺水，充值额度 1:1。<a href="https://www.16688.com.cn/shop/S929990">购买链接</a>。</td>
-</tr>
-</table>
+clab 跟随 [Chevey339/kelivo](https://github.com/Chevey339/kelivo) 上游，功能保持一致，差异在品牌与分发：
 
-如果 Kelivo 对你有帮助，也欢迎通过[微信赞赏](docx/sponsor.jpg)支持项目。
+| 项目 | 本分支 |
+| --- | --- |
+| Android 包名 / Apple Bundle ID | `app.clab`（`app.clab.ShareExtension`、`app.clab.GenerationActivityExtension`、`app.clab.RunnerTests`） |
+| 显示名称 | clab |
+| 赞助 | 供应商页的赞助卡、赞助页及其设置入口均已删除 |
+| 链接 | 上游官网、使用手册、QQ 群、Discord 入口均已删除；GitHub 链接指向本仓库 |
+| 检查更新 | 读取 `https://api.github.com/repos/Rune-cn/clab/releases/latest`，并从本仓库的 Release 下载 |
+| 签名 | Android release 包使用本分支自己的密钥签名 |
+
+上游独有的分发渠道（App Store、TestFlight、HarmonyOS 构建）在本分支不再发布。
 
 ## 📸 截图
 
@@ -102,26 +56,23 @@ Kelivo 不只是聊天。模型可以联网搜索、调用 MCP 服务器、按�
 
 ## 🚀 下载
 
-| 平台 | 获取方式 | 安装包 | 系统要求 |
+| 平台 | 获取 clab | 安装包 | 系统要求 |
 | --- | --- | --- | --- |
-| iOS / iPadOS | [App Store](https://apps.apple.com/us/app/kelivo/id6752122930) · [TestFlight](https://testflight.apple.com/join/erbGGykR)（测试版） | App Store；[Releases](https://github.com/Chevey339/kelivo/releases/latest) 另提供未签名 IPA | iOS 15.0 及以上 |
-| Android | [GitHub Releases](https://github.com/Chevey339/kelivo/releases/latest) | APK（`arm64-v8a`、`armeabi-v7a`、`x86_64`） | Android 7.0 及以上 |
-| macOS | [GitHub Releases](https://github.com/Chevey339/kelivo/releases/latest) | DMG | macOS 12.0 及以上，支持 Apple 芯片与 Intel |
-| Windows | [GitHub Releases](https://github.com/Chevey339/kelivo/releases/latest) | 安装程序（`setup.exe`）或免安装 ZIP | Windows 10 / 11 |
-| Linux | [GitHub Releases](https://github.com/Chevey339/kelivo/releases/latest) | AppImage、DEB、RPM、tar.gz | x86_64 |
-| HarmonyOS | [kelivo-ohos](https://github.com/Chevey339/kelivo-ohos) | 在独立仓库中维护 | — |
+| Android | [Releases](https://github.com/Rune-cn/clab/releases) | APK（`arm64-v8a`、`armeabi-v7a`、`x86_64`） | Android 7.0 及以上 |
+| iOS / iPadOS | 从源码构建 | Xcode 导出未签名 IPA，用你自己的证书签名 | iOS 15.0 及以上 |
+| macOS | 从源码构建 | Xcode 导出 DMG，用你自己的证书签名 | macOS 12.0 及以上，Apple 芯片或 Intel |
+| Windows | 从源码构建 | `flutter build windows` | Windows 10 或 11 |
+| Linux | 从源码构建 | `flutter build linux` | x86_64 |
 
-Linux 使用系统播放器播放视频。使用 AppImage 或 tar.gz 时，安装 `ffmpeg` 即可为视频生成封面。
+本分支目前只产出 Android 安装包，其余平台按下面的工具链自行构建。
 
-官网的[下载页](https://kelivo.psycheas.top/downloads)提供同样的安装包。
+Linux 使用系统播放器播放视频；AppImage 或 tar.gz 版本若要显示视频封面，请安装 `ffmpeg`。
 
 ## 🧭 快速上手
 
 1. **添加模型供应商。** 打开 **设置 → 供应商**，为预置供应商填入 API Key 或添加自定义接口，然后拉取模型列表。如果使用 ChatGPT、Grok 或 Kimi Code 账号，也可以在 **添加供应商** 的 **账号登录** 页直接登录。
 2. **开始对话。** 在输入栏选择模型；联网搜索、MCP 服务器、工具和思维链强度也在输入栏中按对话开启。
 3. **让模型处理文件（可选）。** 打开 **设置 → 工作区与环境** 新建工作区，再在对话中绑定。Android 和 iOS 需要先在同一页面安装 Linux 环境；iOS 的环境随应用内置，无需下载。
-
-[使用手册](https://kelivo.psycheas.top/guide)详细介绍了添加模型、记忆、世界书等功能的用法。
 
 ## ✨ 功能特性
 
@@ -190,8 +141,8 @@ Linux 使用系统播放器播放视频。使用 AppImage 或 tar.gz 时，安�
 
 ### 🔗 系统集成
 
-- **手机端**：生成可在后台持续进行，并在完成时通知；iOS 支持实时活动，Android 支持实时通知和任务悬浮窗。可以从其他应用分享文本和文件到 Kelivo，Android 上还能通过文本选择菜单直接发送选中的文字。
-- **桌面端**：多栏布局、可自定义的快捷键（包括显示/隐藏 Kelivo 的全局快捷键）、系统托盘、拖拽添加附件，并在重新启动后恢复窗口大小与位置。
+- **手机端**：生成可在后台持续进行，并在完成时通知；iOS 支持实时活动，Android 支持实时通知和任务悬浮窗。可以从其他应用分享文本和文件到 clab，Android 上还能通过文本选择菜单直接发送选中的文字。
+- **桌面端**：多栏布局、可自定义的快捷键（包括显示/隐藏 clab 的全局快捷键）、系统托盘、拖拽添加附件，并在重新启动后恢复窗口大小与位置。
 
 ## 📊 平台差异
 
@@ -205,7 +156,7 @@ Linux 使用系统播放器播放视频。使用 AppImage 或 tar.gz 时，安�
 | 访问外部文件夹 | 最多挂载 10 个文件夹 | 最多挂载 10 个文件夹 | 链接任意本地文件夹 |
 | STDIO 类型的 MCP | 在沙盒中运行 | 在沙盒中运行 | 本机运行 |
 | 定时任务 | ✓ | — | ✓ |
-| 后台生成 | 常驻通知、实时通知、任务悬浮窗 | 增强后台运行、实时活动 | Kelivo 运行期间 |
+| 后台生成 | 常驻通知、实时通知、任务悬浮窗 | 增强后台运行、实时活动 | clab 运行期间 |
 | 平台专属设备工具 | 日历、定位、屏幕使用时间 | 日历、定位、天气、提醒事项、健康数据 | — |
 | 全局快捷键与系统托盘 | — | — | ✓ |
 
@@ -222,8 +173,8 @@ Linux 使用系统播放器播放视频。使用 AppImage 或 tar.gz 时，安�
 - 仅 Android：需要 `python3`、`curl` 和 `tar`。Gradle 构建时会自动下载 PRoot 二进制文件。
 
 ```bash
-git clone https://github.com/Chevey339/kelivo.git
-cd kelivo
+git clone https://github.com/Rune-cn/clab.git
+cd clab
 flutter pub get
 flutter run
 ```
@@ -240,10 +191,9 @@ dart analyze --fatal-infos lib test
 flutter test
 ```
 
-- **问题反馈与功能建议**：请使用 [Issue 模板](https://github.com/Chevey339/kelivo/issues/new/choose)。
+- **问题反馈与功能建议**：请使用 [Issue 模板](https://github.com/Rune-cn/clab/issues/new/choose)。
 - **界面改动**：遵循 [AGENTS.md](AGENTS.md) 中的 UI 规范，新页面需要分别提供手机端和桌面端布局。
 - **本地化**：文案位于 [`lib/l10n`](lib/l10n)，以 `app_en.arb` 为模板。修改后运行 `flutter gen-l10n`，并一同提交生成的文件。
-- **交流讨论**：欢迎加入 [Discord](https://discord.gg/Tb8DyvvV5T) 或 [QQ 群](https://qm.qq.com/q/OQaXetKssC)。
 
 ## 🙏 致谢
 
@@ -256,10 +206,6 @@ flutter test
 
 沙盒组件的完整第三方声明见 [`ios/sandbox/NOTICE`](ios/sandbox/NOTICE) 和 [`android/app/src/main/jniLibs/NOTICE`](android/app/src/main/jniLibs/NOTICE)。
 
-## ⭐ Star History
-
-[![Star History Chart](https://api.star-history.com/svg?repos=Chevey339/kelivo&type=Date)](https://star-history.com/#Chevey339/kelivo&Date)
-
 ## 📄 许可证
 
-Kelivo 基于 [GNU Affero General Public License v3.0](LICENSE) 开源。
+clab 是 Kelivo 的分支，基于 [GNU Affero General Public License v3.0](LICENSE) 开源。
