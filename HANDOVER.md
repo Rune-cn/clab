@@ -60,6 +60,7 @@
 | 6a0dfeb71 | fix(android): point the safe-launch shortcut at the app.clab package（res/xml/shortcuts.xml:9 targetPackage） |
 | cf2f2027f | build(android): 固定 .sh / proot_checksums.txt 为 LF（新增 .gitattributes），并在 §7.6 记录实测通过的 debug APK 构建 |
 | b1873f61d | feat(branding): Android label 与 iOS CFBundleDisplayName 改为 clab；新增 §7.7（实测通过的 release 签名包）与 §7.8（D 盘开发目录） |
+| 04e4beab2 | feat(fork): 删除供应商赞助卡、赞助页、官网、QQ 群、Discord 入口，所有 GitHub 链接指向本仓库；更新检查改读 api.github.com 的 releases/latest（见 §1.6） |
 
 均已推送到 origin/master（构建提交为最新一条，hash 见 git log）。注：本次网络对 github.com 间歇性不可达，推送用重试才成功；若 clone/push 报 connection reset，重试即可。
 
@@ -88,6 +89,37 @@
 2. **已装用户不会升级，而是并存**：applicationId / bundle id 变了，系统视为另一个应用，旧 Kelivo 的数据目录不会继承。要延续数据只能走应用内备份导入（备份/恢复模块已支持，见 §5.6）。
 3. **Apple 侧需要重新注册**：app.clab 及 app.clab.ShareExtension / app.clab.GenerationActivityExtension / app.clab.RunnerTests 需要在开发者后台创建 App ID 并匹配描述文件；App Group 仍是 group.psyche.kelivo，可直接复用。
 4. **Android 静态快捷方式的包名已改**：res/xml/shortcuts.xml:9 的 android:targetPackage 必须等于已安装包名，已由 com.psyche.kelivo 改为 **app.clab**（否则启动器解析不到目标，快捷方式失效）；:10 的 targetClass 仍是 com.psyche.kelivo.SafeLaunchActivity，因为 namespace 没改。若将来把 Kotlin 包名也改成 app.clab，这两行要一起动。
+
+### 1.6 去品牌化：赞助/官网/QQ/Discord 全部移除，更新检查改走本仓库
+
+提交 04e4beab2。移除清单：
+
+| 移除项 | 位置 |
+| --- | --- |
+| 供应商赞助卡（硬编码 sta1n api、10dian-api、sean ai、mumu api、芯云、砂糖酒馆 与购买链接） | 删除 lib/features/provider/widgets/provider_sponsor_card.dart；调用点 lib/features/provider/pages/provider_detail_page.dart:726 附近、lib/desktop/setting/providers_pane.dart:1621 附近，另删 lib/desktop/desktop_settings_page.dart 里对它的 import |
+| 赞助页与设置入口 | 删除 lib/features/settings/pages/sponsor_page.dart；lib/features/settings/pages/settings_page.dart 的导航行；lib/features/settings/search/settings_search_index.dart 的 sponsor 枚举/label/icon/关键词块；lib/features/settings/search/settings_search_navigation.dart 的路由 case |
+| 官网入口 | lib/features/settings/pages/about_page.dart 与 lib/desktop/setting/about_pane.dart 里指向 https://kelivo.psycheas.top/ 的行 |
+| QQ 群 | 删除 lib/shared/widgets/qq_group_join_sheet.dart 与 test/features/settings/widgets/qq_group_join_sheet_test.dart；about 两个页面的入口行 |
+| Discord | about 两个页面里 https://discord.gg/Tb8DyvvV5T 的行 |
+
+统一到本仓库的链接：
+
+- about 页 GitHub / License → https://github.com/Rune-cn/clab 与 .../blob/master/LICENSE
+- OpenRouter 应用标识 lib/core/services/api/provider_request_headers.dart:6 `_openRouterAppReferer`
+- MCP OAuth 动态注册的 client_uri，lib/core/services/mcp/mcp_oauth_service.dart:886
+- `UpdateManifest.repository = 'Rune-cn/clab'`（lib/core/services/update/update_manifest.dart:285 附近）
+
+更新检查的新链路（不再依赖上游 CDN）：
+
+1. `UpdateSource._latestRelease()` GET https://api.github.com/repos/Rune-cn/clab/releases/latest，请求头 `accept: application/vnd.github+json`、`user-agent: clab-update-check`。404 视为"本仓库还没有 release"，返回 null 而不是抛异常。
+2. `UpdateManifest.fromGitHubRelease` 解析 tag_name（`v<version>` 或 `v<version>+<build>`，缺 build 记 1）、published_at、body。body 里 `#` 标题开新段，`- `/`* ` 列表项与普通段落按条进入该段；同一份 notes 同时写进 zh 与 en（lib/features/update/widgets/update_detail_body.dart:131 两个 key 都读）。
+3. 下载地址只剩 GitHub 资产一条：https://github.com/Rune-cn/clab/releases/download/v<version>/<filename>；上游 kelivo.psycheas.top 的 /dl 与 /release.json 镜像已删除（下载器里"第一个 URL 缺失就试下一个"的循环还在，但现在只有一个 URL）。
+4. 因此发布必须守两条：tag 形如 `v1.3.9` 或 `v1.3.9+92`；资产文件名必须与 `UpdateManifest.filename()` 一致（Kelivo_macos_<ver>+<build>.dmg、Kelivo_android_<ver>+<build>_<abi>.apk、Kelivo_linux_<ver>+<build>_<arch>.deb、Kelivo-<ver>+<build>-<arch>.AppImage），否则客户端拿到的 URL 会 404。
+5. 未认证的 GitHub API 限额是每 IP 每小时 60 次；客户端每次手动/自动检查只发 1 次，正常使用够用，只有批量跑测试或共享出口 IP 时才可能撞上限。
+
+保留但已无引用：lib/l10n/*.arb 里的 settingsPageSponsor、sponsorPage*、aboutPageWebsite、aboutPageJoinQQGroup、aboutPageJoinDiscord、providerSponsor* 仍在。重新生成 6 种语言是纯噪声，且 tool/l10n sync 可能把它们加回来，所以按"删调用、留文案"处理；真要清理时连 ARB 一起删再跑 sync。
+
+验证：`dart analyze --fatal-infos lib test` 无问题；`flutter test test/core/services/update test/features/update test/features/settings/search/settings_search_index_test.dart test/features/settings/pages/tool_schema_settings_entry_test.dart` → 60 通过 / 2 跳过；`flutter test test/utils/kelivo_file_uri_test.dart` → 25 通过（§12 风险 2 的验证环节就此关闭）。
 
 ---
 
@@ -431,6 +463,7 @@ Fork 的注意点：fork 仓库的 Actions 默认关闭，需要在 Actions 页�
 - 日常：flutter test <改动的测试目录或文件>；合并大特性才跑全量 + (cd dependencies/markstream && flutter test)。
 - test/perf/*_bench.dart 是基准脚本（无 expect，默认 glob 也会跳过），要手动指定路径跑。
 - 静态检查：dart analyze --fatal-infos lib test integration_test tool，markstream 单独一份。
+- 本机（Windows、未装 Visual Studio）跑 flutter test 的三处前置，都不改仓库：root hook/build.dart 用 native_toolchain_c 编 native/workspace_file.c，缺 vswhere 会直接失败（可临时在该钩子首行加 return，跑完 `git checkout -- hook/build.dart` 还原）；sodium 钩子要编 Windows 版 libsodium，设 `NIX_SKIP_SODIUM_BUILD_HOOKS=1` 跳过；sqlite3 钩子要下载 sqlite3.x64.windows.dll，需 `http_proxy`/`https_proxy` 指向 127.0.0.1:7897。
 
 ---
 
@@ -456,8 +489,8 @@ Fork 的注意点：fork 仓库的 Actions 默认关闭，需要在 Actions 页�
 
 ## 12. 已知问题与风险（按影响排序）
 
-1. **只有 Android 侧验证过**：系统 Flutter 仍是 3.24.5，本次另装了 D:\dev\flutter-3.47.6 才跑通构建。debug 与 **release 签名包**都已实测生成并通过 badging / apksigner 校验（§7.6、§7.7）；iOS/macOS/Windows/Linux 构建与全量 dart analyze 仍未跑。
-2. **文件 URI 白名单已修，待跑测试**：lib/utils/kelivo_file_uri.dart:169-173 现在同时认 com.psyche.kelivo / psyche.kelivo / app.clab；test/utils/kelivo_file_uri_test.dart 已加两条 app.clab 用例。因本机 SDK 不达标，`flutter test test/utils/kelivo_file_uri_test.dart` 尚未执行——这是本改动唯一未完成的验证环节。运行时 authority 本身不用改：WorkspaceDocumentsProvider.kt:30 与测试都用 `context.packageName + ".workspace.documents"` 动态推导。
+1. **只有 Android 侧验证过**：系统 Flutter 仍是 3.24.5，本次另装了 D:\dev\flutter-3.47.6 才跑通构建。debug 与 **release 签名包**都已实测生成并通过 badging / apksigner 校验（§7.6、§7.7）；单元/组件测试只跑了本次改动覆盖的几组（§1.6 末），全量 flutter test、iOS/macOS/Windows/Linux 构建仍未跑。
+2. **文件 URI 白名单已修并已验证**：lib/utils/kelivo_file_uri.dart:169-173 现在同时认 com.psyche.kelivo / psyche.kelivo / app.clab；2026-12-06 用 Flutter 3.47.6 跑 `flutter test test/utils/kelivo_file_uri_test.dart` → 25 通过（含两条 app.clab 用例）。运行时 authority 本身不用改：WorkspaceDocumentsProvider.kt:30 与测试都用 `context.packageName + ".workspace.documents"` 动态推导。
 3. **升级路径断裂**：包名/bundle id 变化后旧安装不被覆盖，数据需靠备份迁移；iOS App Group 仍指向 group.psyche.kelivo，若换开发者账号需重新注册。
 4. **Apple 侧未注册**：app.clab.* 这些 App ID、扩展 target 的描述文件都还不存在，iOS/macOS 真机签名会失败。
 5. **显示名只改了移动端**：Android（AndroidManifest.xml:42）与 iOS（Info.plist CFBundleDisplayName）已是 clab；macOS PRODUCT_NAME、Windows/Linux 二进制名、web/manifest.json 仍是 kelivo —— 因为 CI 与 tool/macos_sign_and_notarize.sh 硬编码了 kelivo.app 路径，改名要连带改 workflow。
@@ -468,6 +501,7 @@ Fork 的注意点：fork 仓库的 Actions 默认关闭，需要在 Actions 页�
 10. **依赖钉死在 git**：dependency_overrides 把 sqlite3 固定到 8db8753…，升级 Flutter/Dart 时要确认该 commit 仍可编译。
 11. **品牌未统一**：README/badges 指向上游，web/manifest.json、Windows/Linux 二进制名仍是 kelivo。
 12. **许可证 AGPL-3.0**：仓库沿用上游 LICENSE。
+13. **发版必须守 tag 与资产名**：更新器只读 api.github.com 的 releases/latest。tag 要是 `v<version>` 或 `v<version>+<build>`；资产名来自 pubspec 版本号（发布模式下 CI 生成 Kelivo_android_<ver>+<build>_<abi>.apk 等，正好匹配 UpdateManifest.filename()），手动改名或把 build 号写错都会让客户端 404。未认证 GitHub API 限额 60 次/小时/IP（见 §1.6）。
 
 ---
 
@@ -487,7 +521,7 @@ flutter test
 
 ### 13.2 打通并验证改名
 
-1. [已改] lib/utils/kelivo_file_uri.dart 的 _knownBundleIds 已加入 app.clab；升级 Flutter 后执行 `flutter test test/utils/kelivo_file_uri_test.dart` 完成验证。
+1. [已完成] lib/utils/kelivo_file_uri.dart 的 _knownBundleIds 已加入 app.clab；2026-12-06 用 Flutter 3.47.6 跑 `flutter test test/utils/kelivo_file_uri_test.dart`，25 个用例全过。
 2. Android：[已完成] debug 与 release 均已构建，`aapt2 dump badging` 确认 package=app.clab、application-label=clab；release 用 D:\dev\keys\clab-release.jks 签名并通过 apksigner verify（§7.6、§7.7）。
 3. iOS/macOS：在开发者后台创建 app.clab、app.clab.ShareExtension、app.clab.GenerationActivityExtension、app.clab.RunnerTests，复用 App Group group.psyche.kelivo，再 flutter build ipa / flutter build macos。
 4. macOS 公证按 docs/macos-signing.md。
