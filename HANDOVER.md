@@ -180,6 +180,94 @@ $t = [System.IO.File]::ReadAllText($p)
 
 验证：`dart analyze --fatal-infos lib test` 无问题；`flutter test` 五个受影响文件 59 通过；`grep 'sui-xiang|muteki|sta1n|10dianai|mutoken|xinyuntoken|ota1245|toter.me|邀请码|aff=kelivo' lib` 零命中。ARB 里 `providerSponsor*` 死字符串按 §1.6 末尾的既有决定仍未清理。
 
+### 1.9 Lua 插件系统（2026-12-06）
+
+需求：单独一个插件分区，能对多个 API 生效，能做提示词注入，每个插件有独立设置项，按助手独立启用；插件要能联网、能读文件，支持本地导入导出与远程插件仓库。
+
+实现形态是 **Lua 脚本插件**（用户指定引擎），脚本本身不做 IO：所有网络与文件访问都由宿主执行，脚本只能提交请求描述。
+
+#### 1.9.1 为什么是 Lua，为什么是纯 Dart 运行时
+
+- 候选 `lua_dart` 1.0.0 用 dart:ffi + 原生资产（需要 C 工具链）；本机没有 MSVC（`vswhere` 返回空数组），会让 `flutter test` 与 Windows 端直接不可用。
+- 选定 `lua_dardo_plus` 0.3.1（纯 Dart、Lua 5.3、唯一依赖 `sprintf`），六端可用、测试可跑；插件脚本很小，解释执行的性能足够。
+- 副作用（需要知道）：加依赖后 `flutter pub get` 会整体重解锁文件（`Changed 291~293 dependencies`），并丢掉 `record_ios` / `record_macos` 2.1.1；仓库原锁文件本来就无法用 `--enforce-lockfile` 满足，因此本分支接受重解，`pubspec.lock` 与 `macos/Flutter/GeneratedPluginRegistrant.swift` 随依赖一起提交；重解后 macOS 注册表里的 `record_macos` 变成 `record_darwin`（新 `record_darwin` 同时服务 iOS/macOS），这是真实变化，不是生成噪声。
+
+#### 1.9.2 分层与文件清单
+
+| 层 | 文件 | 职责 |
+| --- | --- | --- |
+| 模型 | lib/core/models/plugin.dart | `PluginManifest`（id/name/version/permissions/allowedHosts/settings）、`PluginField`（text/textarea/toggle/select/number/slider）、`PluginRecord`（script/enabled/granted/values）、`PluginBundle`（导入导出用的 JSON 编解码） |
+| 运行时 | lib/core/plugins/lua_plugin_runtime.dart | 每次求值起一个 `Isolate`，1.8 s 超时；清掉 os/package/io/debug/dofile/loadfile/loadstring/load/require；注入 `clab` 表（log/json_decode/settings/ctx/results） |
+| 内置插件 | lib/core/plugins/builtin_plugins.dart | 4 个 Lua 插件：`builtin.clock`（时间感知）、`builtin.language`（锁定回答语言）、`builtin.style`（语气 + 列表条数上限）、`builtin.persona`（自定义角色） |
+| 宿主执行器 | lib/core/plugins/plugin_request_executor.dart | 执行脚本提交的 http / file 请求，负责权限、白名单、体积与超时 |
+| 仓库服务 | lib/core/plugins/plugin_registry_service.dart | 拉取 index.json（`{"plugins":[...]}`）、下载 bundle、可选 sha256 校验 |
+| 存储 | lib/core/services/plugin_store.dart | `JsonBlobStore<PluginRecord>`，键 `plugins_v1` 与 `plugins_active_ids_by_assistant_v1`，默认助手键 `__global__`，写入走 `preferences.runExclusiveMutation` |
+| 状态 | lib/core/providers/plugin_provider.dart | 加载/启用/授权/设置值/安装/卸载；空库时播种内置插件，非空时补齐缺失的内置插件 |
+| UI | lib/features/plugins/pages/plugins_page.dart、plugin_detail_page.dart、plugin_editor_page.dart、plugin_add_actions.dart、widgets/plugin_list_view.dart | 列表（启用开关）、详情（独立设置 + 权限开关 + 只读脚本）、编辑器、导入/远程导入/新建 |
+| 桌面 | lib/desktop/setting/plugins_pane.dart | 桌面设置里的插件页，复用同一套 `PluginListView` |
+
+#### 1.9.3 脚本契约与两趟协议
+
+脚本必须定义：
+
+`lua
+function on_request(ctx)
+  return {
+    system_prompt_append = '...',   -- 追加到 system 消息
+    system_prompt_replace = '...',  -- 整体替换 system 消息（优先级高于追加）
+    user_prefix = '...', user_suffix = '...',  -- 包裹本轮最后一条 user 消息
+    params = { temperature = 0.3 },            -- 预留：已解析，尚未作用到请求体
+    requests = { { id = 'r1', kind = 'http', url = 'https://api.example.org/x' } },
+  }
+end
+`
+
+`ctx` 提供 model/provider_id/assistant_id/conversation_id/user_text/now；`clab.settings.<key>` 是该插件自己的设置值（未设置时回落到字段默认值）。
+
+两趟协议（关键设计）：Lua 里不能调用异步宿主函数（`lua_dardo_plus` 的 `registerAsync` 在 Lua 侧调用会抛 `Null check operator used on a null value`），所以：
+
+1. 第一趟：脚本返回 `requests` 列表，宿主按 `granted` 权限与 `allowedHosts` 白名单执行，得到 `{ id: {status, body} }`；
+2. 第二趟：把结果放进 `clab.results` 再求值一次，脚本据此产出最终提示词片段。
+
+注入位置：`MessageBuilderService.injectPlugins`
+
+- 调用点在 `injectInstructionPrompts` 之后、workspace/skills/search 之前（主生成路径与压缩参考路径各一处，`message_generation_service.dart`）。
+- 顺序：先 `systemReplace`，再 `system_prompt_append`（`ContextSource.plugin`，日志页已加颜色与标签），最后包裹 user 消息。
+- 任一插件抛错、超时或返回非法表只记 `debugPrint` 并跳过，不影响本轮生成。
+
+#### 1.9.4 权限模型（声明与授权分离）
+
+- `PluginManifest.permissions` 是插件**声明**它需要什么（用于详情页展示与安装提示）；
+- `PluginRecord.granted` 是用户**实际授权**的集合，所有网络/文件请求都按 `granted` 判定；在详情页关掉开关会立刻生效（这条最初写成了按 manifest 判定，等于撤销无效，已修）。
+- 网络：仅 http/https；host 必须在 `allowedHosts` 内（以 `.` 开头按后缀匹配）；8 s 超时；响应截断 256 KB。
+- 文件：只读，根目录 `getApplicationDocumentsDirectory()`，`p.normalize` + `p.isWithin` 防逃逸；单文件 1 MB。
+
+#### 1.9.5 启用、分发与本地化
+
+- 启用分两层：插件总开关 `enabled`（全局）+ 按助手的 `activeIds`（`settings_page.dart` 里的插件分区为全局入口，`PluginListView(assistantId: ...)` 已支持按助手过滤）。
+- 导入：本地 `*.clabplugin` / `*.json`（就是 `PluginBundle` 的 JSON 明文，不是 zip）；远程：填 index URL → 选条目 → 下载 → sha256 校验 → 安装。
+- 导出：详情页 AppBar 的下载按钮把 `PluginBundle(manifest, script).encode()` 存成 `<插件 id>.clabplugin`（`FilePicker.platform.saveFile`，桌面端再补写一次文件），与导入同一格式、可互相还原。
+- 新增 44 个 l10n key（42 个 `plugins*` + `pluginsExportTooltip`/`pluginsExportSuccess`，`app_en.arb` 与 `app_zh.arb`），外加 `contextLogSourcePlugin`（日志页用）；其余语言回退英文。
+
+#### 1.9.6 测试
+
+新增 5 个测试文件 25 条用例，全部通过（跑 `flutter test` 前仍需在 `hook/build.dart` 与 pub-cache 的 sodium 钩子里临时插 `return;`，跑完恢复）：
+
+- test/core/models/plugin_test.dart：清单/记录/包编解码、坏字段容错、默认值回落。
+- test/core/plugins/lua_plugin_runtime_test.dart：片段与参数、设置注入、危险全局是否清空、requests 与第二趟 `clab.results`、缺 `on_request`、语法错误、死循环超时。
+- test/core/plugins/plugin_request_executor_test.dart：无授权即拒绝、host 白名单、非 http 协议、空路径。
+- test/core/services/plugin_store_test.dart：重开后仍在、upsert 去重、删除清理 activeIds、内置插件不可删。
+- test/core/plugins/builtin_plugins_test.dart：4 个内置插件在默认设置下都能求值。
+
+另跑了受影响面：`settings_search_index_test`、`context_log_models_test`、`context_logger_test`（16 条）通过；`dart analyze --fatal-infos lib test` 无问题。
+
+#### 1.9.7 已知限制
+
+- `params`（temperature/top_p/max_tokens）已解析但尚未写进请求体：采样参数在 `Assistant` 模型里，按助手注入需要改生成链路的参数传递，留作后续。
+- Lua 是解释执行且每次求值起 isolate，插件数量多时会有额外延迟（单次上限 1.8 s）。
+- `clab.settings` 只读；脚本不能持久化自己的状态。
+- 远程仓库只做 sha256 校验，没有签名机制；安装第三方插件等于信任其脚本与声明的 host。
+
 ---
 
 ## 2. 产品能力（读懂这个仓库的前提）
@@ -457,6 +545,8 @@ SHA256 `5269ED6FA7337040514E06D41F7C95C91EF07EB34A20EC1EF42B956BEF0448D6`；
 去品牌化后（34bbefbc1）重新打包：129,852,360 字节，SHA256 `C9C7A17920BE50EFAE070C0979388E7E684CE19707E0005B94CE19920513D2DA`，副本为 `clab-1.3.8-release-debrand.apk`（同目录）。AOT 快照里 `discord.gg`、`Chevey339/kelivo` 已为 0 命中；`psycheas.top` 仍有 6 处来自功能接口而非页面入口：`lib/shared/widgets/update_required_screen.dart:17`（强更页的转换工具）、`lib/core/services/backup/import_toolbox.dart:10`（工具箱导入）、`lib/core/services/search/providers/kelivo_search_service.dart:67`（搜索后端）、`lib/core/services/api_key_manager.dart:112` 与 `lib/core/providers/settings_provider.dart:8118`（中转 API 兜底）。
 
 去广告供应商后（744f87571）重新打包：129,688,814 字节，SHA256 `2E994D262062D1AA40082302A04F47D215A4C7E340C58F710639635CD83F1FD2`，副本为 `clab-1.3.8-release-noads.apk`（D:\dev\artifacts）与 `C:\Users\Administrator\Downloads\2\clab-1.3.8-release.apk`。核对结果：aapt2 `package: name='app.clab' versionCode='91' versionName='1.3.8'`、`application-label:'clab'`、`native-code: 'arm64-v8a' 'armeabi-v7a' 'x86_64'`；apksigner 证书 SHA-256 仍为 `fdb739f8…57a5`；APK 内 `assets/icons/{sta1n,marucode,10dian,sean-ai,mumu-api,xinyun}` 命中 0 条。
+
+加入 Lua 插件系统后再打一次（本节提交）：130,493,590 字节，SHA256 `D3069EAA0B38094AA527EC0EE959FAE684CD779445F788A74E4076B567638D88`（构建 2026-12-06 13:40，Gradle assembleRelease 244.3s），副本为 `clab-1.3.8-release-plugins.apk`（D:\dev\artifacts）与 `C:\Users\Administrator\Downloads\2\clab-1.3.8-release.apk`；aapt2 与 apksigner 结果同上（package app.clab / 1.3.8 / 91 / label clab / 证书 fdb739f8…57a5）。
 
 这次重打暴露了本机缺 GNU make：libsodium 的安卓钩子一旦需要重编（改过 pub-cache 里 sodium 的 hook/build.dart 就会让 `.dart_tool/hooks_runner` 缓存失效），configure 就报 `./configure: line 3292: make: command not found` → `config.status: error: Something went wrong bootstrapping makefile fragments`，随后是误导性的 `clang: error: argument to '-V' is missing` 与 `./conftest: cannot execute binary file`。已用 `winget install ezwinports.make` 装 GNU Make 4.4.1（`C:\Users\Administrator\AppData\Local\Microsoft\WinGet\Links\make.exe`，该目录本就在 PATH 里），之后构建通过。另注意：把 sodium 的 hook/build.dart 恢复成原包字节（1666 字节，sha256 `61AF1B97…C6B828`，可用 `https://pub.flutter-io.cn/api/archives/sodium-4.1.0%2B1.tar.gz` 比对）并不能让旧缓存复用，仍会重跑 configure——所以要么保持 make 可用，要么别动 pub-cache 里的钩子。
 

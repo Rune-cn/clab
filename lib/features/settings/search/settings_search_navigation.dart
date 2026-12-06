@@ -6,6 +6,7 @@ import '../../instruction_injection/pages/instruction_injection_page.dart';
 import '../../mcp/pages/mcp_page.dart';
 import '../../model/pages/default_model_page.dart';
 import '../../provider/pages/providers_page.dart';
+import '../../plugins/pages/plugins_page.dart';
 import '../../quick_phrase/pages/quick_phrases_page.dart';
 import '../../scheduled_tasks/pages/scheduled_tasks_page.dart';
 import '../../search/pages/search_services_page.dart';
@@ -64,6 +65,7 @@ Future<void> openMobileSettingsSearchResult(
     SettingsSearchDestination.quickPhrases => const QuickPhrasesPage(),
     SettingsSearchDestination.instructionInjection =>
       const InstructionInjectionPage(),
+    SettingsSearchDestination.plugins => const PluginsPage(),
     SettingsSearchDestination.worldBook => const WorldBookPage(),
     SettingsSearchDestination.memory => const MemorySettingsPage(),
     SettingsSearchDestination.networkProxy => const NetworkProxyPage(),

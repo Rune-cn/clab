@@ -19032,6 +19032,143 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get messageFavoritesCopy => '复制';
+
+  @override
+  String get settingsPagePlugins => '插件';
+
+  @override
+  String get pluginsTitle => '插件';
+
+  @override
+  String get pluginsSubtitle => '用 Lua 脚本为所有 API 调整提示词';
+
+  @override
+  String get pluginsEmpty => '还没有插件。导入一个，或者自己写一个。';
+
+  @override
+  String get pluginsBuiltinBadge => '内置';
+
+  @override
+  String get pluginsEnabledLabel => '启用';
+
+  @override
+  String pluginsVersionLabel(String version) {
+    return '版本 $version';
+  }
+
+  @override
+  String get pluginsAddTitle => '添加插件';
+
+  @override
+  String get pluginsImportFile => '从文件导入';
+
+  @override
+  String get pluginsImportUrl => '从插件仓库导入';
+
+  @override
+  String get pluginsCreate => '新建插件';
+
+  @override
+  String get pluginsRegistryTitle => '插件仓库';
+
+  @override
+  String get pluginsRegistryUrlHint => 'https://example.com/plugins/index.json';
+
+  @override
+  String get pluginsRegistryEmpty => '这个仓库里没有插件。';
+
+  @override
+  String get pluginsRegistryLoad => '加载';
+
+  @override
+  String get pluginsImportSuccess => '插件已安装';
+
+  @override
+  String get pluginsImportFailed => '插件安装失败';
+
+  @override
+  String get pluginsInvalidBundle => '这个文件不是 clab 插件包。';
+
+  @override
+  String get pluginsDeleteConfirmTitle => '删除插件？';
+
+  @override
+  String get pluginsDeleteConfirmMessage => '脚本与它的设置会被删除。内置插件只能停用。';
+
+  @override
+  String get pluginsSectionSettings => '插件设置';
+
+  @override
+  String get pluginsSectionPermissions => '权限';
+
+  @override
+  String get pluginsSectionScript => '脚本';
+
+  @override
+  String get pluginsPermissionNetwork => '联网';
+
+  @override
+  String get pluginsPermissionFiles => '读取应用文件';
+
+  @override
+  String get pluginsPermissionNetworkHint => '只允许访问下面列出的域名，请求由应用发起，不在 Lua 里执行。';
+
+  @override
+  String get pluginsPermissionFilesHint => '只读访问应用文档目录里的文件，单个文件不超过 1 MB。';
+
+  @override
+  String get pluginsAllowedHosts => '允许的域名';
+
+  @override
+  String get pluginsEditScriptTooltip => '编辑脚本';
+
+  @override
+  String get pluginsEditTitle => '编辑插件';
+
+  @override
+  String get pluginsNewTitle => '新建插件';
+
+  @override
+  String get pluginsFieldId => 'ID';
+
+  @override
+  String get pluginsFieldIdHint => '字母、数字、点与短横线，例如 com.example.weather';
+
+  @override
+  String get pluginsIdRequired => 'ID 不能为空。';
+
+  @override
+  String get pluginsIdInvalid => '只能用字母、数字、点、短横线或下划线，且以字母或数字开头。';
+
+  @override
+  String get pluginsFieldName => '名称';
+
+  @override
+  String get pluginsFieldVersion => '版本';
+
+  @override
+  String get pluginsFieldDescription => '说明';
+
+  @override
+  String get pluginsFieldHosts => '允许的域名';
+
+  @override
+  String get pluginsFieldHostsHint => '用逗号分隔；以点开头表示匹配所有子域名。';
+
+  @override
+  String get pluginsFieldScript => 'Lua 脚本';
+
+  @override
+  String get pluginsFieldScriptHint => '定义 function on_request(ctx) 并返回一个表。';
+
+  @override
+  String get contextLogSourcePlugin => '插件';
+
+  @override
+  String get pluginsExportTooltip => '导出插件';
+
+  @override
+  String get pluginsExportSuccess => '插件已导出';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).

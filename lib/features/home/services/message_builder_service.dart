@@ -41,6 +41,10 @@ import '../../../core/services/skills/skills_service.dart';
 import '../../../core/services/workspace/workspace_runtime.dart';
 import '../../../core/services/workspace/workspace_tools_service.dart';
 import '../../../core/providers/instruction_injection_provider.dart';
+import '../../../core/models/plugin.dart';
+import '../../../core/providers/plugin_provider.dart';
+import '../../../core/plugins/lua_plugin_runtime.dart';
+import '../../../core/plugins/plugin_request_executor.dart';
 import '../../../core/providers/world_book_provider.dart';
 import '../../../core/services/api/builtin_tools.dart';
 import '../../../core/services/api/providers/claude/claude_container.dart';
@@ -319,6 +323,12 @@ class MessageBuilderService {
       assistant.id,
       conversation: promptConversation,
       conversationScoped: assistant.allowConversationPromptInjection,
+    );
+    await injectPlugins(
+      messages,
+      assistantId: assistant.id,
+      model: modelId,
+      conversationId: promptConversation.id,
     );
     await injectWorldBookPrompts(
       messages,
@@ -2279,6 +2289,150 @@ class MessageBuilderService {
         );
       }
     } catch (_) {}
+  }
+
+
+  /// Evaluate the plugins enabled for this assistant and fold their output into
+  /// the prompt. Network and file reads run in the host, never inside Lua.
+  Future<void> injectPlugins(
+    List<Map<String, dynamic>> apiMessages, {
+    required String? assistantId,
+    required String model,
+    String providerId = '',
+    String conversationId = '',
+  }) async {
+    try {
+      final plugins = contextProvider.read<PluginProvider?>();
+      if (plugins == null) return;
+      await plugins.initialize();
+      final active = plugins.activesFor(assistantId);
+      if (active.isEmpty) return;
+      final userText = _lastUserText(apiMessages);
+      final appends = <String>[];
+      String? replacement;
+      var prefix = '';
+      var suffix = '';
+      const runtime = LuaPluginRuntime();
+      for (final plugin in active) {
+        final context = PluginEvalContext(
+          model: model,
+          providerId: providerId,
+          assistantId: assistantId ?? '',
+          conversationId: conversationId,
+          userText: userText,
+          now: DateTime.now(),
+        );
+        var result = await runtime.evaluate(plugin: plugin, context: context);
+        if (result.error == null && result.requests.isNotEmpty) {
+          final allowed = result.requests
+              .where(
+                (request) => request.kind == 'file'
+                    ? plugin.granted.contains(PluginPermission.files)
+                    : plugin.granted.contains(PluginPermission.network),
+              )
+              .toList(growable: false);
+          if (allowed.isNotEmpty) {
+            final results = await PluginRequestExecutor.run(
+              manifest: plugin.manifest,
+              granted: plugin.granted,
+              requests: allowed,
+            );
+            if (results.isNotEmpty) {
+              result = await runtime.evaluate(
+                plugin: plugin,
+                context: context.withResults(results),
+              );
+            }
+          }
+        }
+        if (result.error != null) {
+          debugPrint('Plugin ${plugin.manifest.id} failed: ${result.error}');
+          continue;
+        }
+        final replace = result.systemReplace;
+        if (replace != null && replace.trim().isNotEmpty) {
+          replacement = replace;
+        }
+        final append = result.systemAppend;
+        if (append != null && append.trim().isNotEmpty) {
+          appends.add(append);
+        }
+        prefix = prefix + (result.userPrefix ?? '');
+        suffix = suffix + (result.userSuffix ?? '');
+      }
+      if (replacement != null) {
+        _replaceSystemMessage(apiMessages, replacement);
+      }
+      if (appends.isNotEmpty) {
+        _appendToSystemMessage(
+          apiMessages,
+          appends.join('\n'),
+          source: ContextSource.plugin,
+        );
+      }
+      if (prefix.isNotEmpty || suffix.isNotEmpty) {
+        _wrapLastUserMessage(apiMessages, prefix, suffix);
+      }
+    } catch (e) {
+      debugPrint('Plugin injection failed: $e');
+    }
+  }
+
+  String _lastUserText(List<Map<String, dynamic>> apiMessages) {
+    for (var index = apiMessages.length - 1; index >= 0; index--) {
+      final message = apiMessages[index];
+      if (message['role'] != 'user') continue;
+      final content = message['content'];
+      if (content is String) return content;
+      if (content is List) {
+        final parts = <String>[];
+        for (final part in content) {
+          if (part is Map && part['type'] == 'text') {
+            parts.add((part['text'] ?? '').toString());
+          }
+        }
+        return parts.join('\n');
+      }
+    }
+    return '';
+  }
+
+  void _replaceSystemMessage(
+    List<Map<String, dynamic>> apiMessages,
+    String content,
+  ) {
+    for (final message in apiMessages) {
+      if (message['role'] == 'system') {
+        message['content'] = content;
+        return;
+      }
+    }
+    apiMessages.insert(0, <String, dynamic>{'role': 'system', 'content': content});
+  }
+
+  void _wrapLastUserMessage(
+    List<Map<String, dynamic>> apiMessages,
+    String prefix,
+    String suffix,
+  ) {
+    for (var index = apiMessages.length - 1; index >= 0; index--) {
+      final message = apiMessages[index];
+      if (message['role'] != 'user') continue;
+      final content = message['content'];
+      if (content is String) {
+        message['content'] = '$prefix$content$suffix';
+      } else if (content is List) {
+        final parts = List<Object?>.from(content);
+        if (prefix.isNotEmpty) {
+          parts.insert(0, <String, dynamic>{'type': 'text', 'text': prefix});
+        }
+        if (suffix.isNotEmpty) {
+          parts.add(<String, dynamic>{'type': 'text', 'text': suffix});
+        }
+        message['content'] = parts;
+      }
+      return;
+    }
   }
 
   /// Append workspace facts and report whether they added a system section.

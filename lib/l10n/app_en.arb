@@ -26238,5 +26238,58 @@
   "messageFavoritesCopy": "Copy",
   "@messageFavoritesCopy": {
     "description": "Copies the text of a starred reply. Tooltip on a row of the desktop Favorites panel and an item in the long-press menu of a row on mobile."
-  }
+  },
+  "settingsPagePlugins": "Plugins",
+  "pluginsTitle": "Plugins",
+  "pluginsSubtitle": "Lua scripts that adjust the prompt for every API",
+  "pluginsEmpty": "No plugins yet. Import one or create your own.",
+  "pluginsBuiltinBadge": "Built-in",
+  "pluginsEnabledLabel": "Enabled",
+  "pluginsVersionLabel": "Version {version}",
+  "@pluginsVersionLabel": {
+    "description": "Version label on the plugin detail page; the placeholder is the plugin version.",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsAddTitle": "Add plugin",
+  "pluginsImportFile": "Import from file",
+  "pluginsImportUrl": "Import from registry",
+  "pluginsCreate": "Create plugin",
+  "pluginsRegistryTitle": "Plugin registry",
+  "pluginsRegistryUrlHint": "https://example.com/plugins/index.json",
+  "pluginsRegistryEmpty": "This registry has no plugins.",
+  "pluginsRegistryLoad": "Load",
+  "pluginsImportSuccess": "Plugin installed",
+  "pluginsImportFailed": "Could not install the plugin",
+  "pluginsInvalidBundle": "This file is not a clab plugin bundle.",
+  "pluginsDeleteConfirmTitle": "Delete plugin?",
+  "pluginsDeleteConfirmMessage": "The script and its settings will be removed. Built-in plugins can only be disabled.",
+  "pluginsSectionSettings": "Plugin settings",
+  "pluginsSectionPermissions": "Permissions",
+  "pluginsSectionScript": "Script",
+  "pluginsPermissionNetwork": "Network access",
+  "pluginsPermissionFiles": "Read app files",
+  "pluginsPermissionNetworkHint": "The plugin may call the hosts listed below. Requests run in the app, never inside Lua.",
+  "pluginsPermissionFilesHint": "Read-only access to files in the app documents folder, up to 1 MB each.",
+  "pluginsAllowedHosts": "Allowed hosts",
+  "pluginsEditScriptTooltip": "Edit script",
+  "pluginsEditTitle": "Edit plugin",
+  "pluginsNewTitle": "New plugin",
+  "pluginsFieldId": "ID",
+  "pluginsFieldIdHint": "Letters, digits, dots and dashes, for example com.example.weather",
+  "pluginsIdRequired": "An ID is required.",
+  "pluginsIdInvalid": "Use letters, digits, dots, dashes or underscores, starting with a letter or digit.",
+  "pluginsFieldName": "Name",
+  "pluginsFieldVersion": "Version",
+  "pluginsFieldDescription": "Description",
+  "pluginsFieldHosts": "Allowed hosts",
+  "pluginsFieldHostsHint": "Comma separated. A leading dot matches every subdomain.",
+  "pluginsFieldScript": "Lua script",
+  "pluginsFieldScriptHint": "Define function on_request(ctx) and return a table.",
+  "contextLogSourcePlugin": "Plugin",
+  "pluginsExportTooltip": "Export plugin",
+  "pluginsExportSuccess": "Plugin exported"
 }

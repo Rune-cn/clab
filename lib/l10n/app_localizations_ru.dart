@@ -20625,4 +20625,149 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get messageFavoritesCopy => 'Копировать';
+
+  @override
+  String get settingsPagePlugins => 'Plugins';
+
+  @override
+  String get pluginsTitle => 'Plugins';
+
+  @override
+  String get pluginsSubtitle =>
+      'Lua scripts that adjust the prompt for every API';
+
+  @override
+  String get pluginsEmpty => 'No plugins yet. Import one or create your own.';
+
+  @override
+  String get pluginsBuiltinBadge => 'Built-in';
+
+  @override
+  String get pluginsEnabledLabel => 'Enabled';
+
+  @override
+  String pluginsVersionLabel(String version) {
+    return 'Version $version';
+  }
+
+  @override
+  String get pluginsAddTitle => 'Add plugin';
+
+  @override
+  String get pluginsImportFile => 'Import from file';
+
+  @override
+  String get pluginsImportUrl => 'Import from registry';
+
+  @override
+  String get pluginsCreate => 'Create plugin';
+
+  @override
+  String get pluginsRegistryTitle => 'Plugin registry';
+
+  @override
+  String get pluginsRegistryUrlHint => 'https://example.com/plugins/index.json';
+
+  @override
+  String get pluginsRegistryEmpty => 'This registry has no plugins.';
+
+  @override
+  String get pluginsRegistryLoad => 'Load';
+
+  @override
+  String get pluginsImportSuccess => 'Plugin installed';
+
+  @override
+  String get pluginsImportFailed => 'Could not install the plugin';
+
+  @override
+  String get pluginsInvalidBundle => 'This file is not a clab plugin bundle.';
+
+  @override
+  String get pluginsDeleteConfirmTitle => 'Delete plugin?';
+
+  @override
+  String get pluginsDeleteConfirmMessage =>
+      'The script and its settings will be removed. Built-in plugins can only be disabled.';
+
+  @override
+  String get pluginsSectionSettings => 'Plugin settings';
+
+  @override
+  String get pluginsSectionPermissions => 'Permissions';
+
+  @override
+  String get pluginsSectionScript => 'Script';
+
+  @override
+  String get pluginsPermissionNetwork => 'Network access';
+
+  @override
+  String get pluginsPermissionFiles => 'Read app files';
+
+  @override
+  String get pluginsPermissionNetworkHint =>
+      'The plugin may call the hosts listed below. Requests run in the app, never inside Lua.';
+
+  @override
+  String get pluginsPermissionFilesHint =>
+      'Read-only access to files in the app documents folder, up to 1 MB each.';
+
+  @override
+  String get pluginsAllowedHosts => 'Allowed hosts';
+
+  @override
+  String get pluginsEditScriptTooltip => 'Edit script';
+
+  @override
+  String get pluginsEditTitle => 'Edit plugin';
+
+  @override
+  String get pluginsNewTitle => 'New plugin';
+
+  @override
+  String get pluginsFieldId => 'ID';
+
+  @override
+  String get pluginsFieldIdHint =>
+      'Letters, digits, dots and dashes, for example com.example.weather';
+
+  @override
+  String get pluginsIdRequired => 'An ID is required.';
+
+  @override
+  String get pluginsIdInvalid =>
+      'Use letters, digits, dots, dashes or underscores, starting with a letter or digit.';
+
+  @override
+  String get pluginsFieldName => 'Name';
+
+  @override
+  String get pluginsFieldVersion => 'Version';
+
+  @override
+  String get pluginsFieldDescription => 'Description';
+
+  @override
+  String get pluginsFieldHosts => 'Allowed hosts';
+
+  @override
+  String get pluginsFieldHostsHint =>
+      'Comma separated. A leading dot matches every subdomain.';
+
+  @override
+  String get pluginsFieldScript => 'Lua script';
+
+  @override
+  String get pluginsFieldScriptHint =>
+      'Define function on_request(ctx) and return a table.';
+
+  @override
+  String get contextLogSourcePlugin => 'Plugin';
+
+  @override
+  String get pluginsExportTooltip => 'Export plugin';
+
+  @override
+  String get pluginsExportSuccess => 'Plugin exported';
 }

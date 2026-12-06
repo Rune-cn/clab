@@ -89,6 +89,7 @@ import 'setting/tts_services_pane.dart';
 import 'setting/memory_settings_pane.dart';
 import 'setting/quick_phrases_pane.dart';
 import 'setting/instruction_injection_pane.dart';
+import 'setting/plugins_pane.dart';
 import 'setting/world_book_pane.dart';
 import 'setting/backup_pane.dart';
 import 'setting/scheduled_tasks_pane.dart';
@@ -145,6 +146,7 @@ enum _SettingsMenuItem {
   skills,
   quickPhrases,
   instructionInjection,
+  plugins,
   worldBook,
   memory,
   tts,
@@ -204,6 +206,7 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
       SettingsSearchDestination.quickPhrases => _SettingsMenuItem.quickPhrases,
       SettingsSearchDestination.instructionInjection =>
         _SettingsMenuItem.instructionInjection,
+      SettingsSearchDestination.plugins => _SettingsMenuItem.plugins,
       SettingsSearchDestination.worldBook => _SettingsMenuItem.worldBook,
       SettingsSearchDestination.memory => _SettingsMenuItem.memory,
       SettingsSearchDestination.networkProxy => _SettingsMenuItem.networkProxy,
@@ -386,6 +389,10 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
                       return const DesktopInstructionInjectionPane(
                         key: ValueKey('instructionInjection'),
                       );
+                    case _SettingsMenuItem.plugins:
+                      return const DesktopPluginsPane(
+                        key: ValueKey('plugins'),
+                      );
                     case _SettingsMenuItem.worldBook:
                       return const DesktopWorldBookPane(
                         key: ValueKey('worldBook'),
@@ -468,6 +475,11 @@ class _SettingsMenu extends StatelessWidget {
         _SettingsMenuItem.instructionInjection,
         lucide.Lucide.Layers,
         l10n.settingsPageInstructionInjection,
+      ),
+      (
+        _SettingsMenuItem.plugins,
+        lucide.Lucide.Package,
+        l10n.settingsPagePlugins,
       ),
       (
         _SettingsMenuItem.worldBook,

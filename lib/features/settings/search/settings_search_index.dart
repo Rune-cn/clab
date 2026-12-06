@@ -32,6 +32,7 @@ enum SettingsSearchDestination {
   skills,
   quickPhrases,
   instructionInjection,
+  plugins,
   worldBook,
   memory,
   networkProxy,
@@ -76,6 +77,7 @@ extension SettingsSearchDestinationDetails on SettingsSearchDestination {
     SettingsSearchDestination.quickPhrases => l.settingsPageQuickPhrase,
     SettingsSearchDestination.instructionInjection =>
       l.settingsPageInstructionInjection,
+    SettingsSearchDestination.plugins => l.settingsPagePlugins,
     SettingsSearchDestination.worldBook => l.settingsPageWorldBook,
     SettingsSearchDestination.memory => l.settingsPageMemory,
     SettingsSearchDestination.networkProxy => l.settingsPageNetworkProxy,
@@ -114,6 +116,7 @@ extension SettingsSearchDestinationDetails on SettingsSearchDestination {
     SettingsSearchDestination.skills => LucideIcons.wandSparkles,
     SettingsSearchDestination.quickPhrases => LucideIcons.zap,
     SettingsSearchDestination.instructionInjection => LucideIcons.layers,
+    SettingsSearchDestination.plugins => LucideIcons.package,
     SettingsSearchDestination.worldBook => LucideIcons.bookOpen,
     SettingsSearchDestination.memory => LucideIcons.brain,
     SettingsSearchDestination.networkProxy => LucideIcons.ethernetPort,
@@ -416,6 +419,13 @@ class SettingsSearchIndex {
       (l) => l.settingsPageInstructionInjection,
       page: true,
       keywords: 'prompt injection 提示词 提示詞 指令 注入',
+    );
+    add(
+      'plugins',
+      SettingsSearchDestination.plugins,
+      (l) => l.settingsPagePlugins,
+      page: true,
+      keywords: 'plugin lua script 插件 脚本 腳本 扩展 擴展',
     );
     add(
       'worldBook',

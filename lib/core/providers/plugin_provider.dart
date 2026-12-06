@@ -1,0 +1,166 @@
+import 'package:flutter/foundation.dart';
+
+import '../database/business_preferences.dart';
+import '../models/plugin.dart';
+import '../plugins/builtin_plugins.dart';
+import '../services/plugin_store.dart';
+
+class PluginProvider with ChangeNotifier {
+  PluginProvider({required BusinessPreferences preferences})
+    : _store = PluginStore(preferences);
+
+  final PluginStore _store;
+  List<PluginRecord> _items = const <PluginRecord>[];
+  Map<String, List<String>> _activeIdsByAssistant =
+      const <String, List<String>>{};
+  bool _initialized = false;
+  Future<void>? _initializationFuture;
+
+  List<PluginRecord> get items => List<PluginRecord>.unmodifiable(_items);
+
+  bool get isEmpty => _items.isEmpty;
+
+  PluginRecord? byId(String id) {
+    for (final item in _items) {
+      if (item.manifest.id == id) return item;
+    }
+    return null;
+  }
+
+  List<String> activeIdsFor(String? assistantId) {
+    final key = PluginStore.assistantKey(assistantId);
+    if (_activeIdsByAssistant.containsKey(key)) {
+      return List<String>.unmodifiable(_activeIdsByAssistant[key]!);
+    }
+    final fallback = _activeIdsByAssistant[PluginStore.assistantKey(null)] ??
+        const <String>[];
+    return List<String>.unmodifiable(fallback);
+  }
+
+  bool isActive(String id, {String? assistantId}) =>
+      activeIdsFor(assistantId).contains(id);
+
+  List<PluginRecord> get actives => activesFor(null);
+
+  List<PluginRecord> activesFor(String? assistantId) {
+    final ids = activeIdsFor(assistantId).toSet();
+    return _items
+        .where((item) => item.enabled && ids.contains(item.manifest.id))
+        .toList(growable: false);
+  }
+
+  Future<void> initialize() {
+    if (_initialized) return Future<void>.value();
+    return _initializationFuture ??= _initialize();
+  }
+
+  Future<void> _initialize() async {
+    try {
+      await loadAll();
+      _initialized = true;
+    } finally {
+      _initializationFuture = null;
+    }
+  }
+
+  Future<void> loadAll() async {
+    try {
+      var items = await _store.getAll();
+      if (items.isEmpty) {
+        items = List<PluginRecord>.from(builtinPlugins);
+        await _store.save(items);
+      } else {
+        items = _mergeBuiltins(items);
+      }
+      _items = items;
+      _activeIdsByAssistant = await _store.getActiveIdsByAssistant();
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Failed to load plugins: $e');
+      _items = const <PluginRecord>[];
+      _activeIdsByAssistant = const <String, List<String>>{};
+      notifyListeners();
+    }
+  }
+
+  List<PluginRecord> _mergeBuiltins(List<PluginRecord> stored) {
+    final known = stored.map((e) => e.manifest.id).toSet();
+    final missing = builtinPlugins
+        .where((plugin) => !known.contains(plugin.manifest.id))
+        .toList(growable: false);
+    if (missing.isEmpty) return stored;
+    final merged = <PluginRecord>[...stored, ...missing];
+    _store.save(merged);
+    return merged;
+  }
+
+  Future<void> save(PluginRecord record) async {
+    await _store.upsert(record);
+    await loadAll();
+  }
+
+  Future<void> install(PluginBundle bundle) async {
+    final existing = byId(bundle.manifest.id);
+    final record = PluginRecord(
+      manifest: bundle.manifest,
+      script: bundle.script,
+      enabled: existing?.enabled ?? true,
+      granted: existing?.granted ?? const <PluginPermission>{},
+      values: existing?.values ?? const <String, Object?>{},
+    );
+    await _store.upsert(record);
+    await loadAll();
+  }
+
+  Future<void> delete(String id) async {
+    await _store.delete(id);
+    await loadAll();
+  }
+
+  Future<void> setEnabled(String id, bool enabled) async {
+    final item = byId(id);
+    if (item == null) return;
+    await save(item.copyWith(enabled: enabled));
+  }
+
+  Future<void> setValues(String id, Map<String, Object?> values) async {
+    final item = byId(id);
+    if (item == null) return;
+    final next = Map<String, Object?>.from(item.values)..addAll(values);
+    await save(item.copyWith(values: next));
+  }
+
+  Future<void> setValue(String id, String key, Object? value) =>
+      setValues(id, <String, Object?>{key: value});
+
+  Future<void> grant(String id, PluginPermission permission, bool granted) async {
+    final item = byId(id);
+    if (item == null) return;
+    final next = Set<PluginPermission>.from(item.granted);
+    if (granted) {
+      next.add(permission);
+    } else {
+      next.remove(permission);
+    }
+    await save(item.copyWith(granted: next));
+  }
+
+  Future<void> setActiveIds(List<String> ids, {String? assistantId}) async {
+    final key = PluginStore.assistantKey(assistantId);
+    final nextMap = Map<String, List<String>>.from(_activeIdsByAssistant);
+    nextMap[key] = ids.toSet().toList(growable: false);
+    _activeIdsByAssistant = nextMap;
+    notifyListeners();
+    await _store.setActiveIds(ids, assistantId: assistantId);
+  }
+
+  Future<void> toggleActive(String id, {String? assistantId}) async {
+    final set = activeIdsFor(assistantId).toSet();
+    if (set.contains(id)) {
+      set.remove(id);
+    } else {
+      set.add(id);
+    }
+    await setActiveIds(set.toList(growable: false), assistantId: assistantId);
+  }
+}

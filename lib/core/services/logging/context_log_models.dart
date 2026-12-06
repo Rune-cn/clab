@@ -12,6 +12,7 @@ enum ContextSource {
   memoryRules,
   searchPrompt,
   instructionInjection,
+  plugin,
   workspace,
   skills,
   worldBook,

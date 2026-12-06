@@ -321,6 +321,13 @@ class MessageGenerationService {
       conversation: promptConversation,
       conversationScoped: assistant?.allowConversationPromptInjection ?? false,
     );
+    await messageBuilderService.injectPlugins(
+      apiMessages,
+      assistantId: assistantId,
+      model: modelId,
+      providerId: providerKey,
+      conversationId: promptConversation?.id ?? '',
+    );
     var afterWorldBook = '';
     await messageBuilderService.injectWorldBookPrompts(
       apiMessages,
@@ -456,6 +463,12 @@ class MessageGenerationService {
         conversation: conversation,
         conversationScoped:
             assistant?.allowConversationPromptInjection ?? false,
+      );
+      await messageBuilderService.injectPlugins(
+        apiMessages,
+        assistantId: assistantId,
+        model: modelId,
+        conversationId: conversation?.id ?? '',
       );
     }
     await messageBuilderService.injectWorldBookPrompts(

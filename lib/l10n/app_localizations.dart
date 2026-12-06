@@ -35122,6 +35122,276 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Copy'**
   String get messageFavoritesCopy;
+
+  /// No description provided for @settingsPagePlugins.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugins'**
+  String get settingsPagePlugins;
+
+  /// No description provided for @pluginsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugins'**
+  String get pluginsTitle;
+
+  /// No description provided for @pluginsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Lua scripts that adjust the prompt for every API'**
+  String get pluginsSubtitle;
+
+  /// No description provided for @pluginsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No plugins yet. Import one or create your own.'**
+  String get pluginsEmpty;
+
+  /// No description provided for @pluginsBuiltinBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in'**
+  String get pluginsBuiltinBadge;
+
+  /// No description provided for @pluginsEnabledLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Enabled'**
+  String get pluginsEnabledLabel;
+
+  /// Version label on the plugin detail page; the placeholder is the plugin version.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version}'**
+  String pluginsVersionLabel(String version);
+
+  /// No description provided for @pluginsAddTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add plugin'**
+  String get pluginsAddTitle;
+
+  /// No description provided for @pluginsImportFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Import from file'**
+  String get pluginsImportFile;
+
+  /// No description provided for @pluginsImportUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Import from registry'**
+  String get pluginsImportUrl;
+
+  /// No description provided for @pluginsCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create plugin'**
+  String get pluginsCreate;
+
+  /// No description provided for @pluginsRegistryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugin registry'**
+  String get pluginsRegistryTitle;
+
+  /// No description provided for @pluginsRegistryUrlHint.
+  ///
+  /// In en, this message translates to:
+  /// **'https://example.com/plugins/index.json'**
+  String get pluginsRegistryUrlHint;
+
+  /// No description provided for @pluginsRegistryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'This registry has no plugins.'**
+  String get pluginsRegistryEmpty;
+
+  /// No description provided for @pluginsRegistryLoad.
+  ///
+  /// In en, this message translates to:
+  /// **'Load'**
+  String get pluginsRegistryLoad;
+
+  /// No description provided for @pluginsImportSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugin installed'**
+  String get pluginsImportSuccess;
+
+  /// No description provided for @pluginsImportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not install the plugin'**
+  String get pluginsImportFailed;
+
+  /// No description provided for @pluginsInvalidBundle.
+  ///
+  /// In en, this message translates to:
+  /// **'This file is not a clab plugin bundle.'**
+  String get pluginsInvalidBundle;
+
+  /// No description provided for @pluginsDeleteConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete plugin?'**
+  String get pluginsDeleteConfirmTitle;
+
+  /// No description provided for @pluginsDeleteConfirmMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'The script and its settings will be removed. Built-in plugins can only be disabled.'**
+  String get pluginsDeleteConfirmMessage;
+
+  /// No description provided for @pluginsSectionSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugin settings'**
+  String get pluginsSectionSettings;
+
+  /// No description provided for @pluginsSectionPermissions.
+  ///
+  /// In en, this message translates to:
+  /// **'Permissions'**
+  String get pluginsSectionPermissions;
+
+  /// No description provided for @pluginsSectionScript.
+  ///
+  /// In en, this message translates to:
+  /// **'Script'**
+  String get pluginsSectionScript;
+
+  /// No description provided for @pluginsPermissionNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Network access'**
+  String get pluginsPermissionNetwork;
+
+  /// No description provided for @pluginsPermissionFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Read app files'**
+  String get pluginsPermissionFiles;
+
+  /// No description provided for @pluginsPermissionNetworkHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The plugin may call the hosts listed below. Requests run in the app, never inside Lua.'**
+  String get pluginsPermissionNetworkHint;
+
+  /// No description provided for @pluginsPermissionFilesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Read-only access to files in the app documents folder, up to 1 MB each.'**
+  String get pluginsPermissionFilesHint;
+
+  /// No description provided for @pluginsAllowedHosts.
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed hosts'**
+  String get pluginsAllowedHosts;
+
+  /// No description provided for @pluginsEditScriptTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit script'**
+  String get pluginsEditScriptTooltip;
+
+  /// No description provided for @pluginsEditTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit plugin'**
+  String get pluginsEditTitle;
+
+  /// No description provided for @pluginsNewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New plugin'**
+  String get pluginsNewTitle;
+
+  /// No description provided for @pluginsFieldId.
+  ///
+  /// In en, this message translates to:
+  /// **'ID'**
+  String get pluginsFieldId;
+
+  /// No description provided for @pluginsFieldIdHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Letters, digits, dots and dashes, for example com.example.weather'**
+  String get pluginsFieldIdHint;
+
+  /// No description provided for @pluginsIdRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'An ID is required.'**
+  String get pluginsIdRequired;
+
+  /// No description provided for @pluginsIdInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Use letters, digits, dots, dashes or underscores, starting with a letter or digit.'**
+  String get pluginsIdInvalid;
+
+  /// No description provided for @pluginsFieldName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get pluginsFieldName;
+
+  /// No description provided for @pluginsFieldVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Version'**
+  String get pluginsFieldVersion;
+
+  /// No description provided for @pluginsFieldDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
+  String get pluginsFieldDescription;
+
+  /// No description provided for @pluginsFieldHosts.
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed hosts'**
+  String get pluginsFieldHosts;
+
+  /// No description provided for @pluginsFieldHostsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Comma separated. A leading dot matches every subdomain.'**
+  String get pluginsFieldHostsHint;
+
+  /// No description provided for @pluginsFieldScript.
+  ///
+  /// In en, this message translates to:
+  /// **'Lua script'**
+  String get pluginsFieldScript;
+
+  /// No description provided for @pluginsFieldScriptHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Define function on_request(ctx) and return a table.'**
+  String get pluginsFieldScriptHint;
+
+  /// No description provided for @contextLogSourcePlugin.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugin'**
+  String get contextLogSourcePlugin;
+
+  /// No description provided for @pluginsExportTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Export plugin'**
+  String get pluginsExportTooltip;
+
+  /// No description provided for @pluginsExportSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugin exported'**
+  String get pluginsExportSuccess;
 }
 
 class _AppLocalizationsDelegate
