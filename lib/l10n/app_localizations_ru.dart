@@ -5250,7 +5250,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get searchServicesPageWebFetchFooter =>
-      'При включённом веб-поиске модель также может читать страницы целиком. Если поисковый сервис не умеет читать страницы, используется локальное чтение, которое не справляется со страницами, требующими JavaScript, или блокирующими ботов.\n\nЕсли вы используете настроенное здесь чтение страниц, отключите встроенный @kelivo/fetch в разделе «Настройки → MCP», чтобы инструменты не дублировались. Настроенное здесь чтение страниц продолжит работать.';
+      'При включённом веб-поиске модель также может читать страницы целиком. Если поисковый сервис не умеет читать страницы, используется локальное чтение, которое не справляется со страницами, требующими JavaScript, или блокирующими ботов.\n\nЕсли вы используете настроенное здесь чтение страниц, отключите встроенный @clab/fetch в разделе «Настройки → MCP», чтобы инструменты не дублировались. Настроенное здесь чтение страниц продолжит работать.';
 
   @override
   String get searchServicesPageWebFetchSupported => 'Умеет читать веб-страницы';
@@ -20770,4 +20770,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get pluginsExportSuccess => 'Plugin exported';
+
+  @override
+  String get pluginsSectionDetail => 'About';
+
+  @override
+  String get pluginsPackageFieldsHint =>
+      'The icon, localized titles and detail documents are part of the package. Edit plugin.json or author the package with the @clab/plugin-dev MCP server.';
 }

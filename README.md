@@ -58,7 +58,7 @@ Upstream-only distribution channels (App Store, TestFlight, HarmonyOS build) are
 
 | Platform | Get clab | Package | Requirements |
 | --- | --- | --- | --- |
-| Android | [Releases](https://github.com/Rune-cn/clab/releases) | APK (`arm64-v8a`, `armeabi-v7a`, `x86_64`) | Android 7.0 or later |
+| Android | [Releases](https://github.com/Rune-cn/clab/releases) | APK (`arm64-v8a` only) | Android 7.0 or later |
 | iOS / iPadOS | build from source | unsigned IPA from Xcode, signed with your own certificate | iOS 15.0 or later |
 | macOS | build from source | DMG from Xcode, signed with your own certificate | macOS 12.0 or later, Apple silicon or Intel |
 | Windows | build from source | `flutter build windows` | Windows 10 or 11 |

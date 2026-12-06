@@ -9397,10 +9397,10 @@ abstract class AppLocalizations {
   /// **'Search only, without reading pages'**
   String get searchServicesPageWebFetchOffSubtitle;
 
-  /// Explanatory footer text about web fetching behavior and a note to disable the built-in @kelivo/fetch MCP tool to avoid overlap.
+  /// Explanatory footer text about web fetching behavior and a note to disable the built-in @clab/fetch MCP tool to avoid overlap.
   ///
   /// In en, this message translates to:
-  /// **'With web search on, the model can also read full pages. When the search service can\'t read pages, local reading is used, which can\'t handle pages that need JavaScript or block bots.\n\nIf you use the page reader configured here, disable the built-in @kelivo/fetch in Settings → MCP to avoid overlapping tools. The page reader configured here will still work.'**
+  /// **'With web search on, the model can also read full pages. When the search service can\'t read pages, local reading is used, which can\'t handle pages that need JavaScript or block bots.\n\nIf you use the page reader configured here, disable the built-in @clab/fetch in Settings → MCP to avoid overlapping tools. The page reader configured here will still work.'**
   String get searchServicesPageWebFetchFooter;
 
   /// Tooltip/semantic label on an icon indicating a search service supports reading web pages.
@@ -35392,6 +35392,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Plugin exported'**
   String get pluginsExportSuccess;
+
+  /// No description provided for @pluginsSectionDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'About'**
+  String get pluginsSectionDetail;
+
+  /// No description provided for @pluginsPackageFieldsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The icon, localized titles and detail documents are part of the package. Edit plugin.json or author the package with the @clab/plugin-dev MCP server.'**
+  String get pluginsPackageFieldsHint;
 }
 
 class _AppLocalizationsDelegate

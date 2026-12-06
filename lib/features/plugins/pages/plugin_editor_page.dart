@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/models/plugin.dart';
+import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
 
 class PluginEditorPage extends StatefulWidget {
@@ -99,10 +100,22 @@ class _PluginEditorPageState extends State<PluginEditorPage> {
           .toList(growable: false),
       allowedHosts: hosts,
       settings: previous?.settings ?? const <PluginField>[],
+      locales: previous?.locales ?? const <String, PluginLocale>{},
+      iconSvg: previous?.iconSvg ?? '',
+      docs: previous?.docs ?? const <String, String>{},
+      previews: previous?.previews ?? const <String, String>{},
     );
     Navigator.of(
       context,
     ).pop(PluginBundle(manifest: manifest, script: _scriptController.text));
+  }
+
+  bool get _hasPackageFields {
+    final manifest = widget.record?.manifest;
+    if (manifest == null) return false;
+    return manifest.iconSvg.trim().isNotEmpty ||
+        manifest.docs.isNotEmpty ||
+        manifest.locales.isNotEmpty;
   }
 
   @override
@@ -182,6 +195,37 @@ class _PluginEditorPageState extends State<PluginEditorPage> {
               ),
             ),
           ),
+          if (_hasPackageFields) ...[
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                  Lucide.CircleAlert,
+                  size: 16,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      l10n.pluginsPackageFieldsHint,
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.45,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 16),
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,

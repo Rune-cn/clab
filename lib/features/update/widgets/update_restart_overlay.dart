@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/providers/update_provider.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../shared/widgets/app_icon.dart';
 
 class UpdateRestartOverlay extends StatelessWidget {
   const UpdateRestartOverlay({super.key, required this.child});
@@ -27,14 +28,7 @@ class UpdateRestartOverlay extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(16),
-                        child: Image.asset(
-                          'assets/app_icon.png',
-                          width: 64,
-                          height: 64,
-                        ),
-                      ),
+                      const AppIcon(size: 64, radius: 16),
                       const SizedBox(height: 16),
                       Text(
                         l.appUpdateInstalling(version),

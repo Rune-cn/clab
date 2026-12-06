@@ -246,8 +246,8 @@ end
 #### 1.9.5 启用、分发与本地化
 
 - 启用分两层：插件总开关 `enabled`（全局，插件分区里的总开关）+ 按助手的 `activeIds`（聊天输入框的「工具」面板新增插件行，点开是 `showPluginSelectionSheet`，按当前助手勾选；`PluginProvider.activesFor(assistantId)` 过滤 `enabled && activeIds`）。设置页的插件分区是全局管理入口（导入/编辑/权限/全局启用）。
-- 导入：本地 `*.clabplugin` / `*.json`（就是 `PluginBundle` 的 JSON 明文，不是 zip）；远程：填 index URL → 选条目 → 下载 → sha256 校验 → 安装。
-- 导出：详情页 AppBar 的下载按钮把 `PluginBundle(manifest, script).encode()` 存成 `<插件 id>.clabplugin`（`FilePicker.platform.saveFile`，桌面端再补写一次文件），与导入同一格式、可互相还原。
+- 导入：本地 `*.clabplugin` / `*.zip` / `*.json`（zip 包见 1.10.3，旧版 JSON bundle 仍可读）；远程：填 index URL → 选条目 → 下载 → sha256 校验 → 安装。
+- 导出：详情页 AppBar 的下载按钮把 `PluginBundleCodec.encodeZip(PluginBundle(...))` 存成 `<插件 id>.clabplugin`（`FilePicker.platform.saveFile`，桌面端再补写一次文件），与导入同一格式、可互相还原。
 - 新增 44 个 l10n key（42 个 `plugins*` + `pluginsExportTooltip`/`pluginsExportSuccess`，`app_en.arb` 与 `app_zh.arb`），外加 `contextLogSourcePlugin`（日志页用）；其余语言回退英文。
 
 #### 1.9.6 测试
@@ -268,6 +268,56 @@ end
 - Lua 是解释执行且每次求值起 isolate，插件数量多时会有额外延迟（单次上限 1.8 s）。
 - `clab.settings` 只读；脚本不能持久化自己的状态。
 - 远程仓库只做 sha256 校验，没有签名机制；安装第三方插件等于信任其脚本与声明的 host。
+
+### 1.10 内置 MCP 改名、插件开发 MCP、DSH 式插件包（2026-12-06）
+
+#### 1.10.1 内置 MCP 去掉原项目名
+
+- 代码改名：lib/core/services/mcp/kelivo_fetch/ -> lib/core/services/mcp/clab_fetch/（clab_fetch_inmemory.dart、clab_fetch_server.dart）；类 KelivoFetchMcpServerEngine -> ClabFetchServerEngine、KelivoInMemoryClientTransport -> ClabInMemoryClientTransport、KelivoFetcher -> ClabFetcher、KelivoFetchRequestPayload -> ClabFetchRequestPayload；'@kelivo/fetch' -> '@clab/fetch'、'kelivo_fetch' -> 'clab_fetch'、'Kelivo MCP' -> 'clab MCP'。
+- 旧数据迁移：mcp_provider.dart 新增 static const List<({String id, String name})> builtinServerSpecs（clab_fetch/@clab/fetch、clab_plugin_dev/@clab/plugin-dev）。load() 先 _migrateLegacyBuiltins()（把 inmemory 旧 id/name 用 copyWith 改写成 spec 值，plugin 场景把 kelivo_plugin_dev 也算旧名），再 _missingBuiltinServers() 补缺失，任一变化即 _persistServers。所以老用户升级后不会同时看到新旧两个 inmemory 服务器。
+- 导入 JSON 配置（mcpServers）路径同样按 _normalizeBuiltinId 归并，循环后统一为每个 spec 追加一条 inmemory 服务器；type=inmemory 但 id 未识别的旧条目按 legacy 处理并映射到 clab_fetch。
+- 8 个 ARB（en/zh/zh_Hans/zh_Hant/ko/ru/tr）里的 searchServicesPageWebFetchFooter 文案从 @kelivo/fetch 改成 @clab/fetch。
+#### 1.10.2 新增内置 MCP @clab/plugin-dev（插件开发）
+
+- lib/core/services/mcp/clab_plugin_dev/clab_plugin_dev_server.dart：class PluginDevMcpServerEngine implements ClabInMemoryMcpEngine，serverInfo name '@clab/plugin-dev' 0.1.0。四个工具：
+  · plugin_spec —— 返回包格式参考（目录布局、manifest 字段、设置字段类型、详情图规则、Lua 脚本契约、推荐工作流）。
+  · plugin_scaffold —— 按 id/name/description/with_script 生成整套文件（path -> content 的 JSON：plugin.json、locale/en.json、locale/zh.json、icon.svg、docs/DETAIL.md、docs/DETAIL.zh.md、可选 main.lua）。
+  · plugin_validate —— 传 manifest 对象或 JSON 串，另可带 script/locales/docs，返回 {ok, issues:[{level,field,message}]}；校验 id 正则 ^[A-Za-z0-9][A-Za-z0-9._-]*、name/version 非空、entry 与脚本存在性一致、脚本缺 on_request、locales 缺 en、详情文档（必须恰好一张图、相对路径、.svg）、预览图禁止 text/foreignObject/script/on*= 与外链。
+  · plugin_try_script —— 用 LuaPluginRuntime 真跑一次脚本，回 system_prompt_append/system_prompt_replace/user_prefix/user_suffix/params/requests。
+- 连接分发：mcp_provider.dart 里 ClabInMemoryMcpEngine 抽成接口（clab_fetch_server.dart 顶部），ClabInMemoryClientTransport 字段类型改为该接口，mcp_provider 新增 _createInMemoryEngine(server) 按规范化 id 选引擎——clab_plugin_dev 用 PluginDevMcpServerEngine，其余用 ClabFetchServerEngine。
+- 默认关闭：内置服务器 enabled 只在 clab_fetch 为 true（_missingBuiltinServers 里 enabled: spec.id == 'clab_fetch'），插件开发 MCP 要用户在 MCP 页面手动开启，否则会在启动阶段多连一个 inmemory client。
+
+#### 1.10.3 插件模型升级为 DSH 式包（schemaVersion 2）
+
+- lib/core/models/plugin.dart：PluginManifest 新增 locales（Map<String, PluginLocale>，PluginLocale = title/description/detail）、iconSvg、docs（语言 -> markdown）、previews（语言 -> SVG）；schemaVersion 1 -> 2。新增 isScriptable、localeFor(language)、titleFor/descriptionFor/detailFor/previewFor、静态 firstDetailImage(detail)（正则 !\[([^\]]*)\]\(([^)\s]+) 取第一张图）。copyWith 扩展到 name/version/description/author/entry/icon/iconSvg/settings/locales/docs/previews。
+- 脚本变成可选：没有 entry/script 的插件就是纯声明式包（只有提示词片段与设置），UI 不再出现脚本区。
+- 新增 lib/core/plugins/plugin_bundle_codec.dart（class PluginBundleCodec）：
+  · decodeAny(Uint8List) —— 自动识别 zip（PK 头）、旧版 JSON bundle、裸 manifest。
+  · decodeZip —— 读 plugin.json（或 manifest.json，允许整包套一层目录）、locale/<lang>.json 的 meta 合并进 locales、icon（manifest.icon 指向的 .svg 或 icon.svg）进 iconSvg、docs（locale 的 detail 或 docs/DETAIL.md / docs/DETAIL.<lang>.md）进 docs、把详情文档里的首图相对路径读成 previews、entry 脚本进 script。
+  · encodeZip(PluginBundle) —— 反向写出上述全部文件；detailPath(lang)/previewPath(lang) 规定 en -> docs/DETAIL.md，其余 -> docs/DETAIL.<lang>.md。
+- 导入导出改成 zip：plugin_add_actions.dart 的 FilePicker 接受 clabplugin/zip/json 并按字节读；plugin_registry_service.dart 的 download 走 decodeAny（zip 或旧 JSON）；详情页导出写 zip。
+- UI 展示包信息：新增 lib/features/plugins/widgets/plugin_icon.dart（class PluginIcon，iconSvg 非空时 ColorFiltered(srcIn) + SvgPicture.string，否则回落 Lucide.Package）；列表与详情页标题用 titleFor(语言)、描述用 descriptionFor(语言)；详情页新增「详细说明」区（640x300 预览图 + 正文，正文里的图片行会被正则去掉）；编辑器保存时保留 locales/iconSvg/docs/previews，并提示这些字段属于包内容。
+- 内置 4 个插件（builtin.clock / builtin.language / builtin.style / builtin.persona）补了 iconSvg 与 en/zh 的 locales，builtin.persona 另带中英详情文档。
+
+#### 1.10.6 应用图标转 SVG
+
+- 新增 assets/app_icon.svg（5253 字节，viewBox 0 0 1024 1024）：白底圆角方（rect rx/ry 175）+ 三个互相穿插的圆环（金棕 #b87e4f / 深蓝 #345d98 / 淡紫 #9d8eb1，各带一层暗色折痕），完全由 path/polygon/clipPath 构成——没有 text、script、image、foreignObject、style、filter、外链或字体依赖。
+- 几何是从 PNG 直接量出来的：按颜色聚类分离三条带、距离变换求带宽（76 px 源、渲染 78 px）、对未被遮挡的边缘做二次曲线拟合得到三个外椭圆（金 367x238 @106.5 度、蓝 352x221 @174.5 度、淡紫 240x150 @25 度）；穿插关系由交叠镜片的颜色投票决定，共 4 处把上层环在被压住的位置重绘一遍（金压蓝、金压淡紫、蓝压淡紫两处），用嵌套 clipPath 只改镜片区域。
+- pubspec.yaml 的 assets 列表新增一条 assets/app_icon.svg；新增 lib/shared/widgets/app_icon.dart（class AppIcon{size, radius}，内部 SvgPicture.asset(AppIcon.asset) 外套 ClipRRect），替换 5 处应用内图标：设置-关于页（54）、桌面关于面板（56）、更新安装遮罩（64）、聊天背景遮罩设置预览（34）、桌面顶栏应用标识（16，原来是 assets/icons/kelivo.png）。
+- 更新页两处改用该组件：update_detail_body.dart 的 Image(image: updateDetailsIcon(context)) 改成 const AppIcon(size: updateDetailsIconSize)，update_controls.dart 删掉 ResizeImage updateDetailsIcon()，update_card.dart 的 _CardContent 由 StatefulWidget 降级为 StatelessWidget（原来只为 precache 位图存在）。
+- 桌面托盘（assets/app_icon.ico / icon_mac.png）与 Linux 的托盘回落改用 assets/app_icon.png——托盘库需要光栅图，SVG 不可用；启动器/安装包图标（Android mipmap、iOS AppIcon.appiconset、Windows .ico）同样是各平台强制的光栅格式，所以保留原 PNG 不动，SVG 作为应用内的唯一母版。
+- 校验方式（本机没有任何 SVG 光栅化工具）：在 D:/dev/iconrender 建了一个只依赖 flutter_svg 的临时工程，用 golden 测试（flutter test --update-goldens）把 SVG 渲染成 1024x1024 PNG 逐版比对；注意 SvgPicture.asset 只认 pubspec 里声明的资产，验证外部文件要用 SvgPicture.string(File(...).readAsStringSync())。
+
+#### 1.10.4 测试
+
+- 新增 test/core/plugins/plugin_bundle_codec_test.dart（6 条）：zip 往返、decodeAny 识别 zip/旧 JSON/垃圾、整包套目录仍可解码、路径约定。
+- 新增 test/core/services/mcp/clab_plugin_dev_server_test.dart（9 条）：initialize 名、工具清单、spec 文本、scaffold 产物、无脚本变体、validate 的 id/双图/正常包、try_script。
+- 改名 test/core/services/mcp/kelivo_fetch_server_test.dart -> clab_fetch_server_test.dart；影响面（mcp_presentation_harness、scheduled_task_runner_test、mcp_presentation_test、business_persistence_test）的 kelivo_fetch/@kelivo/fetch 全部换成 clab_*，内置服务器数量断言 4 -> 5，重启后数量 2->3 与 5->5。
+
+#### 1.10.5 APK 只保留 arm64-v8a
+
+- android/app/build.gradle.kts 三处改动：defaultConfig.ndk.abiFilters += arm64-v8a；externalNativeBuild.cmake 的 abiFilters 同上；packaging.jniLibs.excludes += lib/armeabi-v7a/** 与 lib/x86_64/**。最后一条是关键：ndk.abiFilters 只约束本工程编译的 .so，依赖 AAR 里预编译的 .so 仍会按三个 ABI 全部进来（实测只改前两处，APK 里仍是 20/14/14 个 arm64/v7a/x86_64 库）。构建用 flutter build apk --release --target-platform android-arm64。
+- 校验：解包只应有 lib/arm64-v8a/（20 个 .so），aapt2 dump badging 的 native-code 只有 'arm64-v8a'；包体从 130.5 MB 降到 49.6 MB。README.md:61 与 README_ZH_CN.md:61 的下载表也同步改成只列 arm64-v8a（x86_64 模拟器与 32 位真机不再支持）。
 
 ---
 
@@ -548,6 +598,8 @@ SHA256 `5269ED6FA7337040514E06D41F7C95C91EF07EB34A20EC1EF42B956BEF0448D6`；
 去广告供应商后（744f87571）重新打包：129,688,814 字节，SHA256 `2E994D262062D1AA40082302A04F47D215A4C7E340C58F710639635CD83F1FD2`，副本为 `clab-1.3.8-release-noads.apk`（D:\dev\artifacts）与 `C:\Users\Administrator\Downloads\2\clab-1.3.8-release.apk`。核对结果：aapt2 `package: name='app.clab' versionCode='91' versionName='1.3.8'`、`application-label:'clab'`、`native-code: 'arm64-v8a' 'armeabi-v7a' 'x86_64'`；apksigner 证书 SHA-256 仍为 `fdb739f8…57a5`；APK 内 `assets/icons/{sta1n,marucode,10dian,sean-ai,mumu-api,xinyun}` 命中 0 条。
 
 加入 Lua 插件系统后再打一次（本节提交）：130,504,534 字节，SHA256 `2A0981053F6E767DEBA6F4F4AC7E484E797034B2E91852107372BEE327E029D7`（构建 2026-12-06 13:51，Gradle assembleRelease 243.0s），副本为 `clab-1.3.8-release-plugins.apk`（D:\dev\artifacts）与 `C:\Users\Administrator\Downloads\2\clab-1.3.8-release.apk`；aapt2 与 apksigner 结果同上（package app.clab / 1.3.8 / 91 / label clab / 证书 fdb739f8…57a5）。
+
+内置 MCP 改名、插件开发 MCP、DSH 式插件包与 arm64-only 之后（§1.10 提交）：49,630,949 字节，SHA256 `0AD42C1A59A590291B063EC4B0BDA89B7C723886B635BA0C6D95598D400FE116`（构建 2026-12-06 15:25，Gradle assembleRelease 39.4s），副本为 `clab-1.3.8-release-arm64.apk`（D:/dev/artifacts）与 C:/Users/Administrator/Downloads/2/clab-1.3.8-release.apk。这次包体从 130.5 MB 掉到 49.6 MB：lib/ 下只剩 arm64-v8a 的 20 个 .so（aapt2 的 native-code 也只有 arm64-v8a），package/version/label/证书全部与上一版一致。注意首次改完 gradle 重打仍是 130 MB、三 ABI 齐全——ndk.abiFilters 管不到依赖 AAR 里的预编译 .so，必须配合 packaging.jniLibs.excludes 才会真的瘦下来（见 §1.10.5）。
 
 这次重打暴露了本机缺 GNU make：libsodium 的安卓钩子一旦需要重编（改过 pub-cache 里 sodium 的 hook/build.dart 就会让 `.dart_tool/hooks_runner` 缓存失效），configure 就报 `./configure: line 3292: make: command not found` → `config.status: error: Something went wrong bootstrapping makefile fragments`，随后是误导性的 `clang: error: argument to '-V' is missing` 与 `./conftest: cannot execute binary file`。已用 `winget install ezwinports.make` 装 GNU Make 4.4.1（`C:\Users\Administrator\AppData\Local\Microsoft\WinGet\Links\make.exe`，该目录本就在 PATH 里），之后构建通过。另注意：把 sodium 的 hook/build.dart 恢复成原包字节（1666 字节，sha256 `61AF1B97…C6B828`，可用 `https://pub.flutter-io.cn/api/archives/sodium-4.1.0%2B1.tar.gz` 比对）并不能让旧缓存复用，仍会重跑 configure——所以要么保持 make 可用，要么别动 pub-cache 里的钩子。
 

@@ -5,7 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:collection/collection.dart';
 import 'package:mcp_client/mcp_client.dart' as mcp;
 import '../database/business_preferences.dart';
-import '../services/mcp/kelivo_fetch/kelivo_fetch_server.dart';
+import '../services/mcp/clab_fetch/clab_fetch_server.dart';
+import '../services/mcp/clab_plugin_dev/clab_plugin_dev_server.dart';
 import '../services/mcp/mcp_oauth_service.dart';
 import '../services/mcp/stdio_command_resolver.dart';
 import '../services/mcp/workspace_stdio_transport.dart';
@@ -668,10 +669,11 @@ class McpProvider extends ChangeNotifier {
         _servers = list;
       } catch (_) {}
     }
-    // Ensure built-in @kelivo/fetch is present by default
-    final builtin = _builtinFetchServerIfMissing();
-    if (builtin != null) {
-      final next = <McpServerConfig>[..._servers, builtin];
+    // Ensure the built-in servers exist and migrate the legacy kelivo ids.
+    final migrated = _migrateLegacyBuiltins(_servers);
+    final missing = _missingBuiltinServers(migrated);
+    if (missing.isNotEmpty || !identical(migrated, _servers)) {
+      final next = <McpServerConfig>[...migrated, ...missing];
       await _persistServers(next);
       _servers = next;
     }
@@ -688,21 +690,72 @@ class McpProvider extends ChangeNotifier {
     }
   }
 
-  McpServerConfig? _builtinFetchServerIfMissing() {
-    final exists = _servers.any(
-      (s) =>
-          s.transport == McpTransportType.inmemory ||
-          s.name == '@kelivo/fetch' ||
-          s.id == 'kelivo_fetch',
-    );
-    if (exists) return null;
-    return McpServerConfig(
-      id: 'kelivo_fetch',
-      enabled: true,
-      name: '@kelivo/fetch',
-      transport: McpTransportType.inmemory,
-      tools: const <McpToolConfig>[], // will refresh on connect
-    );
+  /// The in-memory servers every install ships with, in menu order.
+  static const List<({String id, String name})> builtinServerSpecs = [
+    (id: 'clab_fetch', name: '@clab/fetch'),
+    (id: 'clab_plugin_dev', name: '@clab/plugin-dev'),
+  ];
+
+  /// Maps an id from an older export onto the id used today.
+  static String? _normalizeBuiltinId(String id) {
+    final lower = id.toLowerCase();
+    if (lower == 'clab_fetch' || lower == 'kelivo_fetch') return 'clab_fetch';
+    if (lower == 'clab_plugin_dev' || lower == 'kelivo_plugin_dev') {
+      return 'clab_plugin_dev';
+    }
+    return null;
+  }
+
+  /// Renames servers persisted before the rename so their settings survive.
+  List<McpServerConfig> _migrateLegacyBuiltins(List<McpServerConfig> servers) {
+    var changed = false;
+    final next = <McpServerConfig>[];
+    for (final server in servers) {
+      if (server.transport != McpTransportType.inmemory) {
+        next.add(server);
+        continue;
+      }
+      final target = _normalizeBuiltinId(server.id) ??
+          _normalizeBuiltinId(server.name.startsWith('@') ? server.name.substring(1) : server.name);
+      final spec = target == null
+          ? null
+          : builtinServerSpecs.where((s) => s.id == target).firstOrNull;
+      if (spec == null || (server.id == spec.id && server.name == spec.name)) {
+        next.add(server);
+        continue;
+      }
+      changed = true;
+      next.add(server.copyWith(id: spec.id, name: spec.name));
+    }
+    return changed ? next : servers;
+  }
+
+  List<McpServerConfig> _missingBuiltinServers(List<McpServerConfig> servers) {
+    final present = <String>{
+      for (final server in servers)
+        if (server.transport == McpTransportType.inmemory)
+          _normalizeBuiltinId(server.id) ?? server.id,
+    };
+    return [
+      for (final spec in builtinServerSpecs)
+        if (!present.contains(spec.id))
+          McpServerConfig(
+            id: spec.id,
+            // Fetch is useful out of the box; plugin development is opt-in.
+            enabled: spec.id == 'clab_fetch',
+            name: spec.name,
+            transport: McpTransportType.inmemory,
+            tools: const <McpToolConfig>[], // refreshed on connect
+          ),
+    ];
+  }
+
+  /// Picks the engine that backs a built-in server.
+  ClabInMemoryMcpEngine _createInMemoryEngine(McpServerConfig server) {
+    if (_normalizeBuiltinId(server.id) == 'clab_plugin_dev') {
+      return PluginDevMcpServerEngine();
+    }
+    return ClabFetchServerEngine();
   }
 
   Future<void> _persistServers(List<McpServerConfig> servers) async {
@@ -828,16 +881,24 @@ class McpProvider extends ChangeNotifier {
       }
 
       if (serversFromMap != null) {
-        bool builtinSeen = false;
-        bool builtinEnabled = true;
+        final inMemoryEnabled = <String, bool>{};
+        var legacyInMemorySeen = false;
+        var legacyInMemoryEnabled = true;
         serversFromMap.forEach((id, cfgAny) {
           if (cfgAny is! Map) return;
           final cfg = cfgAny.cast<String, dynamic>();
           final typeLower = (cfg['type'] ?? '').toString().toLowerCase();
           if (typeLower == 'inmemory') {
-            // Built-in @kelivo/fetch control via isActive; ignore name mismatches silently
-            builtinSeen = true;
-            builtinEnabled = (cfg['isActive'] as bool?) ?? true;
+            // Built-in servers are controlled by isActive; older exports used
+            // one unnamed entry, which now maps onto @clab/fetch.
+            final normalizedId = _normalizeBuiltinId(id);
+            if (normalizedId == null) {
+              legacyInMemorySeen = true;
+              legacyInMemoryEnabled = (cfg['isActive'] as bool?) ?? true;
+            } else {
+              inMemoryEnabled[normalizedId] =
+                  (cfg['isActive'] as bool?) ?? true;
+            }
             return;
           }
           final hasStdioShape =
@@ -940,13 +1001,18 @@ class McpProvider extends ChangeNotifier {
             ),
           );
         });
-        if (builtinSeen) {
-          // Append single built-in server with fixed id/name
+        // Built-in servers always follow an import, keeping the enabled
+        // state the file carried when it named them.
+        for (final spec in builtinServerSpecs) {
+          final enabled = inMemoryEnabled[spec.id] ??
+              (spec.id == 'clab_fetch' && legacyInMemorySeen
+                  ? legacyInMemoryEnabled
+                  : true);
           next.add(
             McpServerConfig(
-              id: 'kelivo_fetch',
-              enabled: builtinEnabled,
-              name: '@kelivo/fetch',
+              id: spec.id,
+              enabled: enabled,
+              name: spec.name,
               transport: McpTransportType.inmemory,
             ),
           );
@@ -1935,7 +2001,7 @@ class McpProvider extends ChangeNotifier {
         return false;
       }
       final clientConfig = mcp.McpClient.simpleConfig(
-        name: 'Kelivo MCP',
+        name: 'clab MCP',
         version: '1.0.0',
         enableDebugLogging: false,
         requestTimeout: _requestTimeout,
@@ -1953,7 +2019,7 @@ class McpProvider extends ChangeNotifier {
       if (server.transport == McpTransportType.inmemory) {
         client = mcp.McpClient.createClient(clientConfig);
         await client.connect(
-          KelivoInMemoryClientTransport(KelivoFetchMcpServerEngine()),
+          ClabInMemoryClientTransport(_createInMemoryEngine(server)),
         );
       } else if (server.transport == McpTransportType.stdio &&
           !_isDesktopPlatform()) {

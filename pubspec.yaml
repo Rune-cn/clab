@@ -251,6 +251,7 @@ flutter:
     - path: assets/update/windows.ps1
       platforms: [windows]
     - assets/app_icon.png
+    - assets/app_icon.svg
     - assets/app_icon.ico
     - assets/icon_mac.png
     - assets/mermaid.min.js

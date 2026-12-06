@@ -1546,7 +1546,7 @@
   "searchServicesPageWebFetchProviderSubtitle": "Bu hizmetin API anahtarını ve kotasını kullanır",
   "searchServicesPageWebFetchOff": "Kapalı",
   "searchServicesPageWebFetchOffSubtitle": "Yalnızca arama, sayfalar okunmaz",
-  "searchServicesPageWebFetchFooter": "Web araması açıkken model tam sayfaları da okuyabilir. Arama hizmeti sayfaları okuyamadığında yerel okuma kullanılır; bu yöntem JavaScript gerektiren veya botları engelleyen sayfaları işleyemez.\n\nBurada yapılandırılan sayfa okuyucuyu kullanıyorsanız, araçların çakışmasını önlemek için Ayarlar → MCP bölümünden yerleşik @kelivo/fetch'i kapatın. Burada yapılandırılan sayfa okuyucu yine de çalışır.",
+  "searchServicesPageWebFetchFooter": "Web araması açıkken model tam sayfaları da okuyabilir. Arama hizmeti sayfaları okuyamadığında yerel okuma kullanılır; bu yöntem JavaScript gerektiren veya botları engelleyen sayfaları işleyemez.\n\nBurada yapılandırılan sayfa okuyucuyu kullanıyorsanız, araçların çakışmasını önlemek için Ayarlar → MCP bölümünden yerleşik @clab/fetch'i kapatın. Burada yapılandırılan sayfa okuyucu yine de çalışır.",
   "searchServicesPageWebFetchSupported": "Web sayfalarını okuyabilir",
   "searchServicesPageMaxResults": "Maksimum Sonuç",
   "searchServicesPageTimeoutSeconds": "Zaman aşımı (saniye)",

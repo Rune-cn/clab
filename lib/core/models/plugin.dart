@@ -81,6 +81,36 @@ class PluginField {
   }
 }
 
+/// Per-language display metadata, mirroring DeepSeek Harness bundles
+/// (locale/en.json -> meta.title / meta.description / meta.detail).
+class PluginLocale {
+  const PluginLocale({
+    this.title = '',
+    this.description = '',
+    this.detail = '',
+  });
+
+  final String title;
+  final String description;
+
+  /// Package-relative path to a single-image detail document.
+  final String detail;
+
+  bool get isEmpty => title.isEmpty && description.isEmpty && detail.isEmpty;
+
+  Map<String, dynamic> toJson() => {
+    if (title.isNotEmpty) 'title': title,
+    if (description.isNotEmpty) 'description': description,
+    if (detail.isNotEmpty) 'detail': detail,
+  };
+
+  static PluginLocale fromJson(Map<String, dynamic> json) => PluginLocale(
+    title: (json['title'] as String?)?.trim() ?? '',
+    description: (json['description'] as String?)?.trim() ?? '',
+    detail: (json['detail'] as String?)?.trim() ?? '',
+  );
+}
+
 class PluginManifest {
   const PluginManifest({
     required this.id,
@@ -93,9 +123,13 @@ class PluginManifest {
     this.permissions = const <PluginPermission>[],
     this.allowedHosts = const <String>[],
     this.settings = const <PluginField>[],
+    this.locales = const <String, PluginLocale>{},
+    this.iconSvg = '',
+    this.docs = const <String, String>{},
+    this.previews = const <String, String>{},
   });
 
-  static const int schemaVersion = 1;
+  static const int schemaVersion = 2;
 
   final String id;
   final String name;
@@ -108,19 +142,100 @@ class PluginManifest {
   final List<String> allowedHosts;
   final List<PluginField> settings;
 
+  /// Localized display metadata keyed by language code (en, zh, ...).
+  final Map<String, PluginLocale> locales;
+
+  /// Inline SVG markup for the plugin icon. Empty means fall back to [icon].
+  final String iconSvg;
+
+  /// Detail document bodies keyed by language code.
+  final Map<String, String> docs;
+
+  /// Preview illustration markup keyed by language code.
+  final Map<String, String> previews;
+
   bool allows(PluginPermission permission) => permissions.contains(permission);
 
-  PluginManifest copyWith({List<PluginField>? settings}) => PluginManifest(
+  bool get isScriptable => entry.trim().isNotEmpty;
+
+  static String _pick(Map<String, String> source, String? languageCode) {
+    if (source.isEmpty) return '';
+    final lang = (languageCode ?? '').trim().toLowerCase();
+    if (lang.isNotEmpty) {
+      final exact = source[lang];
+      if (exact != null && exact.isNotEmpty) return exact;
+      final base = lang.split(RegExp('[-_]')).first;
+      final primary = source[base];
+      if (primary != null && primary.isNotEmpty) return primary;
+    }
+    final fallback = source['en'];
+    if (fallback != null && fallback.isNotEmpty) return fallback;
+    return source.values.firstWhere((e) => e.isNotEmpty, orElse: () => '');
+  }
+
+  PluginLocale localeFor(String? languageCode) {
+    if (locales.isEmpty) return const PluginLocale();
+    final lang = (languageCode ?? '').trim().toLowerCase();
+    if (lang.isNotEmpty) {
+      final exact = locales[lang];
+      if (exact != null && !exact.isEmpty) return exact;
+      final base = lang.split(RegExp('[-_]')).first;
+      final primary = locales[base];
+      if (primary != null && !primary.isEmpty) return primary;
+    }
+    final fallback = locales['en'];
+    if (fallback != null && !fallback.isEmpty) return fallback;
+    return const PluginLocale();
+  }
+
+  String titleFor(String? languageCode) {
+    final title = localeFor(languageCode).title;
+    return title.isEmpty ? name : title;
+  }
+
+  String descriptionFor(String? languageCode) {
+    final description = localeFor(languageCode).description;
+    return description.isEmpty ? this.description : description;
+  }
+
+  String detailFor(String? languageCode) => _pick(docs, languageCode);
+
+  String previewFor(String? languageCode) => _pick(previews, languageCode);
+
+  /// First image reference in the detail document: (alt, source).
+  static ({String alt, String source})? firstDetailImage(String detail) {
+    final match = RegExp(r'!\[([^\]]*)\]\(([^)\s]+)').firstMatch(detail);
+    if (match == null) return null;
+    return (alt: match.group(1) ?? '', source: match.group(2) ?? '');
+  }
+
+  PluginManifest copyWith({
+    String? name,
+    String? version,
+    String? description,
+    String? author,
+    String? entry,
+    String? icon,
+    String? iconSvg,
+    List<PluginField>? settings,
+    Map<String, PluginLocale>? locales,
+    Map<String, String>? docs,
+    Map<String, String>? previews,
+  }) => PluginManifest(
     id: id,
-    name: name,
-    version: version,
-    description: description,
-    author: author,
-    entry: entry,
-    icon: icon,
+    name: name ?? this.name,
+    version: version ?? this.version,
+    description: description ?? this.description,
+    author: author ?? this.author,
+    entry: entry ?? this.entry,
+    icon: icon ?? this.icon,
+    iconSvg: iconSvg ?? this.iconSvg,
     permissions: permissions,
     allowedHosts: allowedHosts,
     settings: settings ?? this.settings,
+    locales: locales ?? this.locales,
+    docs: docs ?? this.docs,
+    previews: previews ?? this.previews,
   );
 
   Map<String, dynamic> toJson() => {
@@ -136,6 +251,11 @@ class PluginManifest {
       'permissions': permissions.map((e) => e.name).toList(),
     if (allowedHosts.isNotEmpty) 'allowedHosts': allowedHosts,
     if (settings.isNotEmpty) 'settings': settings.map((e) => e.toJson()).toList(),
+    if (locales.isNotEmpty)
+      'locales': locales.map((key, value) => MapEntry(key, value.toJson())),
+    if (iconSvg.isNotEmpty) 'iconSvg': iconSvg,
+    if (docs.isNotEmpty) 'docs': docs,
+    if (previews.isNotEmpty) 'previews': previews,
   };
 
   static PluginManifest? fromJson(Map<String, dynamic> json) {
@@ -168,6 +288,27 @@ class PluginManifest {
         }
       }
     }
+    final locales = <String, PluginLocale>{};
+    final rawLocales = json['locales'];
+    if (rawLocales is Map) {
+      rawLocales.forEach((key, value) {
+        final lang = key.toString().trim().toLowerCase();
+        if (lang.isEmpty || value is! Map) return;
+        final locale = PluginLocale.fromJson(value.cast<String, dynamic>());
+        if (!locale.isEmpty) locales[lang] = locale;
+      });
+    }
+    Map<String, String> stringMap(Object? raw) {
+      final out = <String, String>{};
+      if (raw is! Map) return out;
+      raw.forEach((key, value) {
+        final lang = key.toString().trim().toLowerCase();
+        final text = value?.toString() ?? '';
+        if (lang.isNotEmpty && text.isNotEmpty) out[lang] = text;
+      });
+      return out;
+    }
+
     return PluginManifest(
       id: id,
       name: (json['name'] as String?)?.trim().isNotEmpty == true
@@ -187,6 +328,10 @@ class PluginManifest {
       permissions: permissions,
       allowedHosts: hosts,
       settings: fields,
+      locales: locales,
+      iconSvg: (json['iconSvg'] as String?) ?? '',
+      docs: stringMap(json['docs']),
+      previews: stringMap(json['previews']),
     );
   }
 }

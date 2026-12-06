@@ -3,7 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-import '../mcp/kelivo_fetch/kelivo_fetch_server.dart';
+import '../mcp/clab_fetch/clab_fetch_server.dart';
 import 'search_service.dart';
 import 'web_fetch.dart';
 
@@ -212,14 +212,14 @@ abstract final class WebFetchService {
     try {
       final response = await withWebFetchClient(
         (client) =>
-            client.get(uri, headers: {'User-Agent': KelivoFetcher.userAgent}),
+            client.get(uri, headers: {'User-Agent': ClabFetcher.userAgent}),
         commonOptions: commonOptions,
         client: client,
       );
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw Exception('HTTP ${response.statusCode}');
       }
-      final readable = KelivoFetcher.readablePage(response);
+      final readable = ClabFetcher.readablePage(response);
       return WebFetchPage(
         url: uri.toString(),
         title: readable.title,

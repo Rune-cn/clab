@@ -90,7 +90,11 @@ class _PluginSelectionSheet extends StatelessWidget {
                       for (final item in items)
                         SwitchListTile.adaptive(
                           contentPadding: EdgeInsets.zero,
-                          title: Text(item.manifest.name),
+                          title: Text(
+                            item.manifest.titleFor(
+                              Localizations.localeOf(ctx).toString(),
+                            ),
+                          ),
                           subtitle: item.manifest.version.isEmpty
                               ? null
                               : Text(

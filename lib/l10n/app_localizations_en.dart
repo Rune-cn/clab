@@ -5182,7 +5182,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get searchServicesPageWebFetchFooter =>
-      'With web search on, the model can also read full pages. When the search service can\'t read pages, local reading is used, which can\'t handle pages that need JavaScript or block bots.\n\nIf you use the page reader configured here, disable the built-in @kelivo/fetch in Settings → MCP to avoid overlapping tools. The page reader configured here will still work.';
+      'With web search on, the model can also read full pages. When the search service can\'t read pages, local reading is used, which can\'t handle pages that need JavaScript or block bots.\n\nIf you use the page reader configured here, disable the built-in @clab/fetch in Settings → MCP to avoid overlapping tools. The page reader configured here will still work.';
 
   @override
   String get searchServicesPageWebFetchSupported => 'Can read web pages';
@@ -20386,4 +20386,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsExportSuccess => 'Plugin exported';
+
+  @override
+  String get pluginsSectionDetail => 'About';
+
+  @override
+  String get pluginsPackageFieldsHint =>
+      'The icon, localized titles and detail documents are part of the package. Edit plugin.json or author the package with the @clab/plugin-dev MCP server.';
 }

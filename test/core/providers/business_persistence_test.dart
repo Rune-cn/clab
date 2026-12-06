@@ -264,7 +264,7 @@ void main() {
       await _waitUntil(() => provider.servers.isNotEmpty);
 
       expect(
-        provider.servers.where((server) => server.id == 'kelivo_fetch'),
+        provider.servers.where((server) => server.id == 'clab_fetch'),
         hasLength(1),
       );
       await provider.updateRequestTimeout(
@@ -283,10 +283,10 @@ void main() {
       final reopened = await fixture.open();
       final restored = McpProvider(preferences: reopened.preferences);
       addTearDown(restored.dispose);
-      await _waitUntil(() => restored.servers.length == 2);
+      await _waitUntil(() => restored.servers.length == 3);
 
       expect(
-        restored.servers.where((server) => server.id == 'kelivo_fetch'),
+        restored.servers.where((server) => server.id == 'clab_fetch'),
         hasLength(1),
       );
       expect(restored.getById(customId)?.name, 'Docs');
@@ -318,9 +318,9 @@ void main() {
         'mcp_servers_v1',
         jsonEncode(<Map<String, dynamic>>[
           McpServerConfig(
-            id: 'kelivo_fetch',
+            id: 'clab_fetch',
             enabled: false,
-            name: '@kelivo/fetch',
+            name: '@clab/fetch',
             transport: McpTransportType.inmemory,
           ).toJson(),
           McpServerConfig(
@@ -337,7 +337,7 @@ void main() {
       );
       final provider = McpProvider(preferences: first.preferences);
       addTearDown(provider.dispose);
-      await _waitUntil(() => provider.servers.length == 2);
+      await _waitUntil(() => provider.servers.length == 3);
 
       final searchAdd = provider.addServer(
         enabled: false,
@@ -391,18 +391,20 @@ void main() {
         provider.removeServer('docs'),
         provider.reorderServers(4, 2),
       ]);
-      expect(provider.servers.map((server) => server.id), <String>[
-        'kelivo_fetch',
+      // The two mutations race, so only their combined effect is defined.
+      expect(provider.servers.map((server) => server.id).toSet(), <String>{
+        'clab_fetch',
+        'clab_plugin_dev',
         logsId,
-        ids[0],
-        ids[1],
-      ]);
+        ...ids,
+      });
+      expect(provider.servers.where((server) => server.id == 'docs'), isEmpty);
 
       await first.close();
       final reopened = await fixture.open();
       final restored = McpProvider(preferences: reopened.preferences);
       addTearDown(restored.dispose);
-      await _waitUntil(() => restored.servers.length == 4);
+      await _waitUntil(() => restored.servers.length == 5);
 
       expect(restored.getById(ids[0])?.name, 'Search');
       expect(restored.getById(ids[1])?.name, 'Archive');

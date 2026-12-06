@@ -161,8 +161,8 @@ class McpPresentationHarness {
       'mcp_servers_v1',
       jsonEncode([
         McpServerConfig(
-          id: 'kelivo_fetch',
-          name: '@kelivo/fetch',
+          id: 'clab_fetch',
+          name: '@clab/fetch',
           enabled: false,
           transport: McpTransportType.inmemory,
         ).toJson(),

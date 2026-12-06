@@ -5219,7 +5219,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get searchServicesPageWebFetchFooter =>
-      'Web araması açıkken model tam sayfaları da okuyabilir. Arama hizmeti sayfaları okuyamadığında yerel okuma kullanılır; bu yöntem JavaScript gerektiren veya botları engelleyen sayfaları işleyemez.\n\nBurada yapılandırılan sayfa okuyucuyu kullanıyorsanız, araçların çakışmasını önlemek için Ayarlar → MCP bölümünden yerleşik @kelivo/fetch\'i kapatın. Burada yapılandırılan sayfa okuyucu yine de çalışır.';
+      'Web araması açıkken model tam sayfaları da okuyabilir. Arama hizmeti sayfaları okuyamadığında yerel okuma kullanılır; bu yöntem JavaScript gerektiren veya botları engelleyen sayfaları işleyemez.\n\nBurada yapılandırılan sayfa okuyucuyu kullanıyorsanız, araçların çakışmasını önlemek için Ayarlar → MCP bölümünden yerleşik @clab/fetch\'i kapatın. Burada yapılandırılan sayfa okuyucu yine de çalışır.';
 
   @override
   String get searchServicesPageWebFetchSupported =>
@@ -20497,4 +20497,11 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get pluginsExportSuccess => 'Plugin exported';
+
+  @override
+  String get pluginsSectionDetail => 'About';
+
+  @override
+  String get pluginsPackageFieldsHint =>
+      'The icon, localized titles and detail documents are part of the package. Edit plugin.json or author the package with the @clab/plugin-dev MCP server.';
 }

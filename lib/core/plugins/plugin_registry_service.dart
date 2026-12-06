@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
 import '../models/plugin.dart';
+import 'plugin_bundle_codec.dart';
 
 class PluginRegistryEntry {
   const PluginRegistryEntry({
@@ -50,8 +51,8 @@ class PluginRegistryException implements Exception {
 /// Reads a repository index and downloads plugin bundles from it.
 ///
 /// The index is a JSON object with a "plugins" array. Each entry carries
-/// id, name, version, url and an optional sha256 checksum. A bundle is the
-/// same JSON that a local .clabplugin file holds.
+/// id, name, version, url and an optional sha256 checksum. A bundle is a
+/// DeepSeek Harness style zip package or the legacy single-file JSON.
 class PluginRegistryService {
   static const Duration _timeout = Duration(seconds: 15);
 
@@ -78,7 +79,7 @@ class PluginRegistryService {
         throw const PluginRegistryException('checksum_mismatch');
       }
     }
-    final bundle = PluginBundle.decode(utf8.decode(response.bodyBytes));
+    final bundle = PluginBundleCodec.decodeAny(response.bodyBytes);
     if (bundle == null) throw const PluginRegistryException('bad_bundle');
     return bundle;
   }

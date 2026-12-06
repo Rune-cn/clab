@@ -10,6 +10,7 @@ import '../../../core/services/update/update_manifest.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../theme/app_semantic_colors.dart';
 import '../pages/update_install_action.dart';
+import '../../../shared/widgets/app_icon.dart';
 import 'update_controls.dart';
 
 class UpdateDetailBody extends StatelessWidget {
@@ -46,14 +47,7 @@ class UpdateDetailBody extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(inset, desktop ? 24 : 8, inset, 16),
       child: Row(
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: Image(
-              image: updateDetailsIcon(context),
-              width: updateDetailsIconSize,
-              height: updateDetailsIconSize,
-            ),
-          ),
+          const AppIcon(size: updateDetailsIconSize),
           const SizedBox(width: 16),
           Expanded(
             child: Column(

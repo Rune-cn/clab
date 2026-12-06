@@ -26,15 +26,15 @@ void main() {
     harness = await createBusinessTestHarness(
       initial: {
         'mcp_servers_v1': jsonEncode([
-          for (final id in ['a', 'b', 'c', 'kelivo_fetch'])
+          for (final id in ['a', 'b', 'c', 'clab_fetch'])
             McpServerConfig(
               id: id,
               enabled: false,
               name: id,
-              transport: id == 'kelivo_fetch'
+              transport: id == 'clab_fetch'
                   ? McpTransportType.inmemory
                   : McpTransportType.http,
-              url: id == 'kelivo_fetch' ? '' : 'https://$id.example/mcp',
+              url: id == 'clab_fetch' ? '' : 'https://$id.example/mcp',
               tools: [
                 McpToolConfig(name: 'one', enabled: true),
                 McpToolConfig(name: 'two', enabled: false),
@@ -210,7 +210,7 @@ void main() {
       );
       await mcp.deleteGroup(group);
       expect(mcp.groups, isEmpty);
-      expect(mcp.servers.length, 4);
+      expect(mcp.servers.length, 5);
       expect(mcp.presentationFor('a').groupId, isNull);
       expect(
         mcp.presentationFor('a').icon!.value,

@@ -20,6 +20,7 @@ import '../../dev/pages/markdown_playground_page.dart';
 import 'log_viewer_page.dart';
 import 'package:Kelivo/shared/widgets/section_card.dart';
 import 'package:Kelivo/theme/app_semantic_colors.dart';
+import '../../../shared/widgets/app_icon.dart';
 
 class AboutPage extends StatefulWidget {
   const AboutPage({super.key});
@@ -429,17 +430,7 @@ class _AboutPageState extends State<AboutPage> {
                     GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onLongPress: _openDebugPage,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: SizedBox(
-                          width: 54,
-                          height: 54,
-                          child: Image.asset(
-                            'assets/app_icon.png',
-                            fit: BoxFit.cover,
-                          ),
-                        ),
-                      ),
+                      child: const AppIcon(size: 54),
                     ),
                     const SizedBox(width: 12),
                     Expanded(

@@ -1,11 +1,12 @@
-import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/models/plugin.dart';
+import '../../core/plugins/plugin_bundle_codec.dart';
 import '../../core/plugins/plugin_registry_service.dart';
 import '../../core/providers/plugin_provider.dart';
 import '../../l10n/app_localizations.dart';
@@ -37,21 +38,21 @@ Future<void> importPluginFromFile(BuildContext context) async {
   final result = await FilePicker.platform.pickFiles(
     withData: true,
     type: FileType.custom,
-    allowedExtensions: const ['clabplugin', 'json'],
+    allowedExtensions: const ['clabplugin', 'zip', 'json'],
   );
   if (!context.mounted || result == null || result.files.isEmpty) return;
   final file = result.files.first;
-  String? raw;
+  Uint8List? bytes;
   if (file.bytes != null && file.bytes!.isNotEmpty) {
-    raw = utf8.decode(file.bytes!, allowMalformed: true);
+    bytes = file.bytes;
   } else if (file.path != null) {
     try {
-      raw = await File(file.path!).readAsString();
+      bytes = await File(file.path!).readAsBytes();
     } catch (_) {
-      raw = null;
+      bytes = null;
     }
   }
-  final bundle = raw == null ? null : PluginBundle.decode(raw);
+  final bundle = bytes == null ? null : PluginBundleCodec.decodeAny(bytes);
   if (bundle == null) {
     if (!context.mounted) return;
     showAppSnackBar(

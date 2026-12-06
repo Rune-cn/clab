@@ -16,6 +16,7 @@ import '../../core/services/haptics.dart';
 import '../../features/settings/pages/debug_page.dart';
 import '../../features/dev/pages/markdown_playground_page.dart';
 import '../../shared/widgets/snackbar.dart';
+import '../../shared/widgets/app_icon.dart';
 import '../../theme/app_font_weights.dart';
 
 class DesktopAboutPane extends StatefulWidget {
@@ -284,17 +285,7 @@ class _AppHeaderCardState extends State<_AppHeaderCard> {
                   GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onLongPress: widget.onIconLongPress,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: SizedBox(
-                        width: 56,
-                        height: 56,
-                        child: Image.asset(
-                          'assets/app_icon.png',
-                          fit: BoxFit.cover,
-                        ),
-                      ),
-                    ),
+                    child: const AppIcon(size: 56),
                   ),
                   const SizedBox(width: 12),
                   Expanded(

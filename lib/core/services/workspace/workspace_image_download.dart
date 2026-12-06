@@ -4,7 +4,7 @@ import 'dart:typed_data';
 
 import '../../providers/settings_provider.dart';
 import '../api/tool_call_cancellation.dart';
-import '../mcp/kelivo_fetch/kelivo_fetch_server.dart';
+import '../mcp/clab_fetch/clab_fetch_server.dart';
 import '../network/media_http_log.dart';
 import '../network/pinned_http_socket.dart';
 import '../network/public_internet_address.dart';
@@ -22,7 +22,7 @@ Future<Uint8List> downloadWorkspaceImage(
 }) async {
   checkAccess();
   final client = HttpClient()
-    ..userAgent = KelivoFetcher.userAgent
+    ..userAgent = ClabFetcher.userAgent
     ..autoUncompress = false
     ..findProxy = (_) => 'DIRECT';
   var closed = false;

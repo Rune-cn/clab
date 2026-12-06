@@ -18,6 +18,7 @@ import '../../../shared/widgets/ios_settings_rows.dart';
 import '../../../shared/widgets/section_card.dart';
 import '../../../shared/widgets/segmented_tabs.dart';
 import '../../../shared/widgets/snackbar.dart';
+import '../../../shared/widgets/app_icon.dart';
 import '../widgets/background_status_preview.dart';
 
 /// Android's overlay editor stays on its own page so permissions and actual
@@ -127,7 +128,7 @@ class _BackgroundOverlaySettingsPageState
           fit: BoxFit.cover,
           errorBuilder: (_, _, _) => const Icon(LucideIcons.sparkles, size: 28),
         ),
-        _ => Image.asset('assets/app_icon.png', width: 34, height: 34),
+        _ => const AppIcon(size: 34, radius: 8),
       };
 
   @override

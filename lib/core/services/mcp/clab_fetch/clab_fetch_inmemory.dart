@@ -1,6 +1,6 @@
 import 'package:mcp_client/mcp_client.dart' as mcp;
 
-import 'kelivo_fetch_server.dart';
+import 'clab_fetch_server.dart';
 
 /// Build a function-call-friendly tool name (similar to Cherry Studio strategy)
 String buildFunctionCallToolName(String serverName, String toolName) {
@@ -30,15 +30,15 @@ String buildFunctionCallToolName(String serverName, String toolName) {
   return name;
 }
 
-/// Start the in-memory @kelivo/fetch MCP server and connect a client to it.
+/// Start the in-memory @clab/fetch MCP server and connect a client to it.
 /// Returns the connected client and a stop() to dispose both ends.
 Future<({mcp.Client client, Future<void> Function() stop})>
-startFetchMcpInMemory() async {
-  final server = KelivoFetchMcpServerEngine();
-  final transport = KelivoInMemoryClientTransport(server);
+startClabFetchMcpInMemory() async {
+  final server = ClabFetchServerEngine();
+  final transport = ClabInMemoryClientTransport(server);
 
   final client = mcp.McpClient.createClient(
-    mcp.McpClient.simpleConfig(name: 'Kelivo App', version: '1.0.0'),
+    mcp.McpClient.simpleConfig(name: 'clab App', version: '1.0.0'),
   );
   await client.connect(transport);
 
@@ -56,18 +56,18 @@ startFetchMcpInMemory() async {
 }
 
 /// List tools from the connected in-memory client and optionally map to stable ids.
-Future<List<(mcp.Tool tool, String id)>> listFetchTools(
+Future<List<(mcp.Tool tool, String id)>> listClabFetchTools(
   mcp.Client client,
 ) async {
   final tools = await client.listTools();
-  const serverName = '@kelivo/fetch';
+  const serverName = '@clab/fetch';
   return tools
       .map((t) => (t, buildFunctionCallToolName(serverName, t.name)))
       .toList(growable: false);
 }
 
 /// Fetch a URL through the in-memory tool with bounded output.
-Future<mcp.CallToolResult> callFetchTool(
+Future<mcp.CallToolResult> callClabFetchTool(
   mcp.Client client, {
   required String url,
   String? method,
@@ -77,7 +77,7 @@ Future<mcp.CallToolResult> callFetchTool(
   int? startIndex,
   bool raw = false,
 }) async {
-  final result = await client.callTool('kelivo_fetch', {
+  final result = await client.callTool('clab_fetch', {
     'url': url,
     if (method != null && method.isNotEmpty) 'method': method,
     if (body != null) 'body': body,

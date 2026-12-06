@@ -25,10 +25,14 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-        // Flutter controls APK ABI filtering, including --split-per-abi.
+        // clab ships arm64-v8a only; pair this with
+        // `flutter build apk --target-platform android-arm64`.
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+        }
         externalNativeBuild {
             cmake {
-                abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64")
+                abiFilters += listOf("arm64-v8a")
             }
         }
     }
@@ -42,6 +46,10 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
+            // ndk.abiFilters only bounds what this project compiles; prebuilt
+            // .so files inside dependency AARs still arrive for every ABI, so
+            // the other two have to be excluded while packaging.
+            excludes += listOf("lib/armeabi-v7a/**", "lib/x86_64/**")
         }
     }
 

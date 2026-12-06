@@ -8,6 +8,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../theme/app_font_weights.dart';
 import 'package:Kelivo/theme/app_semantic_colors.dart';
 import '../pages/plugin_detail_page.dart';
+import 'plugin_icon.dart';
 
 class PluginListView extends StatelessWidget {
   const PluginListView({super.key, this.assistantId});
@@ -87,7 +88,9 @@ class _PluginCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final description = record.manifest.description.trim();
+    final language = Localizations.localeOf(context).toString();
+    final title = record.manifest.titleFor(language);
+    final description = record.manifest.descriptionFor(language).trim();
     return Material(
       color: context.appColors.surfaceCard,
       borderRadius: BorderRadius.circular(14),
@@ -109,7 +112,7 @@ class _PluginCard extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Icon(Lucide.Package, size: 18, color: cs.primary),
+              PluginIcon(manifest: record.manifest, size: 18, color: cs.primary),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -120,7 +123,7 @@ class _PluginCard extends StatelessWidget {
                       children: [
                         Flexible(
                           child: Text(
-                            record.manifest.name,
+                            title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(

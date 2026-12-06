@@ -1,19 +1,20 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/models/plugin.dart';
+import '../../../core/plugins/plugin_bundle_codec.dart';
 import '../../../core/providers/plugin_provider.dart';
 import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/snackbar.dart';
 import '../../../theme/app_font_weights.dart';
 import 'package:Kelivo/theme/app_semantic_colors.dart';
+import '../widgets/plugin_icon.dart';
 import 'plugin_editor_page.dart';
 
 class PluginDetailPage extends StatefulWidget {
@@ -61,20 +62,19 @@ class _PluginDetailPageState extends State<PluginDetailPage> {
 
   Future<void> _export(PluginRecord record) async {
     final l10n = AppLocalizations.of(context)!;
-    final text = PluginBundle(
-      manifest: record.manifest,
-      script: record.script,
-    ).encode();
+    final bytes = PluginBundleCodec.encodeZip(
+      PluginBundle(manifest: record.manifest, script: record.script),
+    );
     try {
       final path = await FilePicker.platform.saveFile(
         fileName: '${record.manifest.id}.clabplugin',
         type: FileType.custom,
         allowedExtensions: const ['clabplugin'],
-        bytes: Uint8List.fromList(utf8.encode(text)),
+        bytes: bytes,
       );
       if (path != null &&
           (Platform.isMacOS || Platform.isLinux || Platform.isWindows)) {
-        await File(path).writeAsString(text);
+        await File(path).writeAsBytes(bytes);
       }
       if (!mounted) return;
       showAppSnackBar(
@@ -128,9 +128,23 @@ class _PluginDetailPageState extends State<PluginDetailPage> {
         body: const SizedBox.shrink(),
       );
     }
+    final language = Localizations.localeOf(context).toString();
+    final title = record.manifest.titleFor(language);
+    final description = record.manifest.descriptionFor(language).trim();
+    final detail = record.manifest.detailFor(language);
+    final detailText = detail
+        .replaceAll(RegExp(r'!\[[^\]]*\]\([^)\s]+\)'), '')
+        .trim();
+    final preview = _previewSvg(record.manifest, language, detail);
     return Scaffold(
       appBar: AppBar(
-        title: Text(record.manifest.name),
+        title: Row(
+          children: [
+            PluginIcon(manifest: record.manifest, size: 20),
+            const SizedBox(width: 8),
+            Flexible(child: Text(title, overflow: TextOverflow.ellipsis)),
+          ],
+        ),
         actions: [
           IconButton(
             tooltip: l10n.pluginsExportTooltip,
@@ -166,15 +180,48 @@ class _PluginDetailPageState extends State<PluginDetailPage> {
               value,
             ),
           ),
-          if (record.manifest.description.trim().isNotEmpty) ...[
-            const SizedBox(height: 4),
+          if (description.isNotEmpty) ...[
+            const SizedBox(height: 8),
             Text(
-              record.manifest.description,
+              description,
               style: TextStyle(
                 fontSize: 13,
                 color: cs.onSurface.withValues(alpha: 0.7),
               ),
             ),
+          ],
+          if (detailText.isNotEmpty || preview.isNotEmpty) ...[
+            const SizedBox(height: 20),
+            _SectionTitle(l10n.pluginsSectionDetail),
+            if (preview.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: AspectRatio(
+                  aspectRatio: 640 / 300,
+                  child: Container(
+                    color: context.appColors.surfaceCard,
+                    padding: const EdgeInsets.all(8),
+                    child: SvgPicture.string(
+                      preview,
+                      fit: BoxFit.contain,
+                      placeholderBuilder: (_) => const SizedBox.shrink(),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+            if (detailText.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text(
+                detailText,
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.5,
+                  color: cs.onSurface.withValues(alpha: 0.75),
+                ),
+              ),
+            ],
           ],
           if (record.manifest.settings.isNotEmpty) ...[
             const SizedBox(height: 20),
@@ -249,34 +296,47 @@ class _PluginDetailPageState extends State<PluginDetailPage> {
               ),
             ],
           ],
-          const SizedBox(height: 20),
-          _SectionTitle(l10n.pluginsSectionScript),
-          const SizedBox(height: 8),
-          Container(
-            constraints: const BoxConstraints(maxHeight: 260),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: context.appColors.surfaceCard,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: cs.outlineVariant.withValues(alpha: 0.35),
-                width: 0.6,
+          if (record.script.trim().isNotEmpty) ...[
+            const SizedBox(height: 20),
+            _SectionTitle(l10n.pluginsSectionScript),
+            const SizedBox(height: 8),
+            Container(
+                constraints: const BoxConstraints(maxHeight: 260),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: context.appColors.surfaceCard,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: cs.outlineVariant.withValues(alpha: 0.35),
+                  width: 0.6,
+                ),
               ),
-            ),
-            child: SingleChildScrollView(
-              child: SelectableText(
-                record.script,
-                style: const TextStyle(
-                  fontFamily: 'monospace',
-                  fontSize: 11,
-                  height: 1.45,
+              child: SingleChildScrollView(
+                child: SelectableText(
+                  record.script,
+                  style: const TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 11,
+                    height: 1.45,
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );
+  }
+
+  String _previewSvg(PluginManifest manifest, String language, String detail) {
+    final direct = manifest.previewFor(language);
+    if (direct.isNotEmpty) return direct;
+    final image = PluginManifest.firstDetailImage(detail);
+    if (image == null) return '';
+    final source = image.source;
+    return manifest.previews[source] ??
+        manifest.previews[source.split('/').last] ??
+        '';
   }
 
   Widget _buildField(PluginRecord record, PluginField field) {

@@ -478,8 +478,8 @@ class _RunnerHarness {
                 : [],
           ).toJson(),
           McpServerConfig(
-            id: 'kelivo_fetch',
-            name: '@kelivo/fetch',
+            id: 'clab_fetch',
+            name: '@clab/fetch',
             enabled: false,
             transport: McpTransportType.inmemory,
           ).toJson(),

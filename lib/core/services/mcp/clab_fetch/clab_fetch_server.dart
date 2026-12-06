@@ -8,7 +8,7 @@ import 'package:html/dom.dart' as dom;
 import 'package:html2md/html2md.dart' as html2md;
 import 'package:mcp_client/mcp_client.dart' as mcp;
 
-/// @kelivo/fetch — In-memory MCP server engine and transport (Flutter/Dart)
+/// @clab/fetch — In-memory MCP server engine and transport (Flutter/Dart)
 ///
 /// Provides one token-conscious `fetch` tool. HTML is simplified to Markdown
 /// by default, while raw content requires an explicit opt-in. Responses are
@@ -19,7 +19,7 @@ import 'package:mcp_client/mcp_client.dart' as mcp;
 /// isolate as the Flutter app and connect to a standard mcp.Client via an
 /// in-memory ClientTransport.
 
-class KelivoFetchRequestPayload {
+class ClabFetchRequestPayload {
   static const defaultMaxLength = 5000;
   static const maximumMaxLength = 20000;
 
@@ -35,7 +35,7 @@ class KelivoFetchRequestPayload {
   final int startIndex;
   final bool raw;
 
-  KelivoFetchRequestPayload({
+  ClabFetchRequestPayload({
     required this.url,
     this.method = 'GET',
     this.body,
@@ -45,7 +45,7 @@ class KelivoFetchRequestPayload {
     this.raw = false,
   }) : headers = headers ?? const {};
 
-  static KelivoFetchRequestPayload parse(Object? args) {
+  static ClabFetchRequestPayload parse(Object? args) {
     if (args is! Map) {
       throw ArgumentError(
         'Invalid arguments: expected an object containing url',
@@ -140,7 +140,7 @@ class KelivoFetchRequestPayload {
       throw ArgumentError('Invalid raw: expected a boolean');
     }
 
-    return KelivoFetchRequestPayload(
+    return ClabFetchRequestPayload(
       url: uri,
       method: method,
       body: body,
@@ -171,11 +171,11 @@ class KelivoFetchRequestPayload {
   }
 }
 
-class KelivoFetcher {
+class ClabFetcher {
   static const userAgent =
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
-  static Future<http.Response> _fetch(KelivoFetchRequestPayload payload) async {
+  static Future<http.Response> _fetch(ClabFetchRequestPayload payload) async {
     try {
       final merged = <String, String>{
         'User-Agent': userAgent,
@@ -199,7 +199,7 @@ class KelivoFetcher {
   }
 
   static Future<Map<String, dynamic>> fetch(
-    KelivoFetchRequestPayload payload,
+    ClabFetchRequestPayload payload,
   ) async {
     try {
       final resp = await _fetch(payload);
@@ -232,7 +232,7 @@ class KelivoFetcher {
   /// header. Try strict UTF-8 first so genuinely latin1 bytes fail the decode
   /// and fall back to `http`'s own handling.
   static String _decodeBody(http.Response resp, {required String contentType}) {
-    if (KelivoFetchRequestPayload._charsetOf(contentType) != null) {
+    if (ClabFetchRequestPayload._charsetOf(contentType) != null) {
       return resp.body;
     }
     try {
@@ -307,7 +307,7 @@ class KelivoFetcher {
         .trim();
   }
 
-  static String _bounded(String text, KelivoFetchRequestPayload payload) {
+  static String _bounded(String text, ClabFetchRequestPayload payload) {
     if (payload.startIndex >= text.length) {
       return 'No more content available.';
     }
@@ -333,7 +333,7 @@ class KelivoFetcher {
       return '$content\n\n$shown Raise max_length to see more; a '
           '${payload.method} cannot be continued with start_index.]';
     }
-    return '$content\n\n$shown Call kelivo_fetch with start_index=$end to '
+    return '$content\n\n$shown Call clab_fetch with start_index=$end to '
         'continue.]';
   }
 
@@ -360,10 +360,19 @@ class KelivoFetcher {
   };
 }
 
-/// Minimal JSON-RPC server for MCP that serves @kelivo/fetch tools.
-class KelivoFetchMcpServerEngine {
+/// The message handler an in-memory MCP engine must expose so one transport
+/// implementation can serve every built-in server.
+abstract interface class ClabInMemoryMcpEngine {
+  Future<dynamic> handleMessage(dynamic message);
+
+  void close();
+}
+
+/// Minimal JSON-RPC server for MCP that serves @clab/fetch tools.
+class ClabFetchServerEngine implements ClabInMemoryMcpEngine {
   bool _closed = false;
 
+  @override
   Future<dynamic> handleMessage(dynamic message) async {
     if (_closed) return null;
 
@@ -395,7 +404,7 @@ class KelivoFetchMcpServerEngine {
           return _ok(
             id,
             result: {
-              'serverInfo': {'name': '@kelivo/fetch', 'version': '0.2.0'},
+              'serverInfo': {'name': '@clab/fetch', 'version': '0.2.0'},
               'protocolVersion': mcp.McpProtocol.defaultVersion,
               // Only tools capability is advertised for this minimal server
               'capabilities': {
@@ -413,15 +422,15 @@ class KelivoFetchMcpServerEngine {
               ? (params['arguments'] as Map).cast<String, dynamic>()
               : <String, dynamic>{};
 
-          KelivoFetchRequestPayload payload;
+          ClabFetchRequestPayload payload;
           try {
-            payload = KelivoFetchRequestPayload.parse(arguments);
+            payload = ClabFetchRequestPayload.parse(arguments);
           } catch (e) {
-            return _ok(id, result: KelivoFetcher._err(e.toString()));
+            return _ok(id, result: ClabFetcher._err(e.toString()));
           }
 
-          if (name == 'kelivo_fetch') {
-            return _ok(id, result: await KelivoFetcher.fetch(payload));
+          if (name == 'clab_fetch') {
+            return _ok(id, result: await ClabFetcher.fetch(payload));
           }
           return _error(id, code: -32101, message: 'Tool not found: $name');
 
@@ -437,6 +446,7 @@ class KelivoFetchMcpServerEngine {
     }
   }
 
+  @override
   void close() {
     _closed = true;
   }
@@ -492,9 +502,9 @@ class KelivoFetchMcpServerEngine {
         'max_length': {
           'type': 'integer',
           'description': 'Maximum content characters to return',
-          'default': KelivoFetchRequestPayload.defaultMaxLength,
+          'default': ClabFetchRequestPayload.defaultMaxLength,
           'minimum': 1,
-          'maximum': KelivoFetchRequestPayload.maximumMaxLength,
+          'maximum': ClabFetchRequestPayload.maximumMaxLength,
         },
         'start_index': {
           'type': 'integer',
@@ -515,11 +525,11 @@ class KelivoFetchMcpServerEngine {
 
     return [
       {
-        'name': 'kelivo_fetch',
+        'name': 'clab_fetch',
         'description':
             'Fetch the public contents of a web page. Only fetch a URL that '
             'already appears in the conversation: one provided by the user or '
-            'returned by a prior web_search, kelivo_fetch, or other tool. '
+            'returned by a prior web_search, clab_fetch, or other tool. '
             'Cannot access content that requires authentication, including private '
             'documents or pages behind login walls. HTML is simplified to compact '
             'Markdown with bounded output by default. Continue truncated content with '
@@ -534,13 +544,13 @@ class KelivoFetchMcpServerEngine {
 }
 
 /// In-memory ClientTransport that directly invokes the local server engine.
-class KelivoInMemoryClientTransport implements mcp.ClientTransport {
-  final KelivoFetchMcpServerEngine _server;
+class ClabInMemoryClientTransport implements mcp.ClientTransport {
+  final ClabInMemoryMcpEngine _server;
   final _messageController = StreamController<dynamic>.broadcast();
   final _closeCompleter = Completer<void>();
   bool _closed = false;
 
-  KelivoInMemoryClientTransport(this._server);
+  ClabInMemoryClientTransport(this._server);
 
   @override
   Stream<dynamic> get onMessage => _messageController.stream;

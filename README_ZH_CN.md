@@ -58,7 +58,7 @@ clab 跟随 [Chevey339/kelivo](https://github.com/Chevey339/kelivo) 上游，功
 
 | 平台 | 获取 clab | 安装包 | 系统要求 |
 | --- | --- | --- | --- |
-| Android | [Releases](https://github.com/Rune-cn/clab/releases) | APK（`arm64-v8a`、`armeabi-v7a`、`x86_64`） | Android 7.0 及以上 |
+| Android | [Releases](https://github.com/Rune-cn/clab/releases) | APK（仅 `arm64-v8a`） | Android 7.0 及以上 |
 | iOS / iPadOS | 从源码构建 | Xcode 导出未签名 IPA，用你自己的证书签名 | iOS 15.0 及以上 |
 | macOS | 从源码构建 | Xcode 导出 DMG，用你自己的证书签名 | macOS 12.0 及以上，Apple 芯片或 Intel |
 | Windows | 从源码构建 | `flutter build windows` | Windows 10 或 11 |
