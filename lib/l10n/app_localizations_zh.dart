@@ -19247,6 +19247,53 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get pluginsMarketTagAll => '全部';
+
+  @override
+  String get nodeRuntimeTitle => 'Node.js 运行时';
+
+  @override
+  String get nodeRuntimeSubtitle =>
+      '在工作区里运行 JavaScript 插件；@clab/node-host 服务器需要它。';
+
+  @override
+  String nodeRuntimeInstalled(String version) {
+    return '已安装 $version';
+  }
+
+  @override
+  String get nodeRuntimeNotInstalled => '未安装';
+
+  @override
+  String get nodeRuntimeInstall => '安装';
+
+  @override
+  String get nodeRuntimeReinstall => '重新安装';
+
+  @override
+  String get nodeRuntimeInstalledToast => 'Node.js 运行时已安装';
+
+  @override
+  String nodeRuntimeFailedToast(String code) {
+    return '安装失败：$code';
+  }
+
+  @override
+  String get nodeRuntimePhasePreparing => '准备中…';
+
+  @override
+  String get nodeRuntimePhaseDownloading => '下载中…';
+
+  @override
+  String get nodeRuntimePhaseVerifying => '校验中…';
+
+  @override
+  String get nodeRuntimePhaseExtracting => '解压中…';
+
+  @override
+  String get nodeRuntimePhaseHost => '安装插件宿主…';
+
+  @override
+  String get nodeRuntimePhaseDone => '完成';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).

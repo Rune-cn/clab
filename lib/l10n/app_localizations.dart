@@ -35542,6 +35542,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'All'**
   String get pluginsMarketTagAll;
+
+  /// No description provided for @nodeRuntimeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Node.js runtime'**
+  String get nodeRuntimeTitle;
+
+  /// No description provided for @nodeRuntimeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Runs JavaScript plugins inside the workspace. The @clab/node-host server needs it.'**
+  String get nodeRuntimeSubtitle;
+
+  /// No description provided for @nodeRuntimeInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed {version}'**
+  String nodeRuntimeInstalled(String version);
+
+  /// No description provided for @nodeRuntimeNotInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Not installed'**
+  String get nodeRuntimeNotInstalled;
+
+  /// No description provided for @nodeRuntimeInstall.
+  ///
+  /// In en, this message translates to:
+  /// **'Install'**
+  String get nodeRuntimeInstall;
+
+  /// No description provided for @nodeRuntimeReinstall.
+  ///
+  /// In en, this message translates to:
+  /// **'Reinstall'**
+  String get nodeRuntimeReinstall;
+
+  /// No description provided for @nodeRuntimeInstalledToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Node.js runtime installed'**
+  String get nodeRuntimeInstalledToast;
+
+  /// No description provided for @nodeRuntimeFailedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Install failed: {code}'**
+  String nodeRuntimeFailedToast(String code);
+
+  /// No description provided for @nodeRuntimePhasePreparing.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing…'**
+  String get nodeRuntimePhasePreparing;
+
+  /// No description provided for @nodeRuntimePhaseDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading…'**
+  String get nodeRuntimePhaseDownloading;
+
+  /// No description provided for @nodeRuntimePhaseVerifying.
+  ///
+  /// In en, this message translates to:
+  /// **'Verifying the checksum…'**
+  String get nodeRuntimePhaseVerifying;
+
+  /// No description provided for @nodeRuntimePhaseExtracting.
+  ///
+  /// In en, this message translates to:
+  /// **'Extracting…'**
+  String get nodeRuntimePhaseExtracting;
+
+  /// No description provided for @nodeRuntimePhaseHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing the plugin host…'**
+  String get nodeRuntimePhaseHost;
+
+  /// No description provided for @nodeRuntimePhaseDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get nodeRuntimePhaseDone;
 }
 
 class _AppLocalizationsDelegate

@@ -2081,6 +2081,17 @@ class McpProvider extends ChangeNotifier {
         final cwd =
             server.workingDirectory ??
             (workspaceId == null ? '/root' : '/workspace');
+        if (_normalizeBuiltinId(server.id) == _nodeHostServerId) {
+          // The host reads plugins.json from the rootfs, so refresh it from the
+          // plugin store before the process starts.
+          try {
+            await NodeRuntimeService().syncPlugins(
+              await PluginStore(preferences).getAll(),
+            );
+          } catch (error) {
+            debugPrint('node host plugin sync failed: $error');
+          }
+        }
         await requireWorkspaceStdioCommand(
           runtime: runtime,
           command: server.command ?? '',

@@ -26316,5 +26316,33 @@
   "pluginsMarketInstalled": "Installed",
   "pluginsMarketIncompatible": "Needs newer clab",
   "pluginsMarketFailed": "Could not load the index",
-  "pluginsMarketTagAll": "All"
+  "pluginsMarketTagAll": "All",
+  "nodeRuntimeTitle": "Node.js runtime",
+  "nodeRuntimeSubtitle": "Runs JavaScript plugins inside the workspace. The @clab/node-host server needs it.",
+  "nodeRuntimeInstalled": "Installed {version}",
+  "@nodeRuntimeInstalled": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "nodeRuntimeNotInstalled": "Not installed",
+  "nodeRuntimeInstall": "Install",
+  "nodeRuntimeReinstall": "Reinstall",
+  "nodeRuntimeInstalledToast": "Node.js runtime installed",
+  "nodeRuntimeFailedToast": "Install failed: {code}",
+  "@nodeRuntimeFailedToast": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "nodeRuntimePhasePreparing": "Preparing…",
+  "nodeRuntimePhaseDownloading": "Downloading…",
+  "nodeRuntimePhaseVerifying": "Verifying the checksum…",
+  "nodeRuntimePhaseExtracting": "Extracting…",
+  "nodeRuntimePhaseHost": "Installing the plugin host…",
+  "nodeRuntimePhaseDone": "Done"
 }

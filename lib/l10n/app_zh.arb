@@ -7216,5 +7216,19 @@
   "pluginsMarketInstalled": "已安装",
   "pluginsMarketIncompatible": "需要更高版本",
   "pluginsMarketFailed": "索引加载失败",
-  "pluginsMarketTagAll": "全部"
+  "pluginsMarketTagAll": "全部",
+  "nodeRuntimeTitle": "Node.js 运行时",
+  "nodeRuntimeSubtitle": "在工作区里运行 JavaScript 插件；@clab/node-host 服务器需要它。",
+  "nodeRuntimeInstalled": "已安装 {version}",
+  "nodeRuntimeNotInstalled": "未安装",
+  "nodeRuntimeInstall": "安装",
+  "nodeRuntimeReinstall": "重新安装",
+  "nodeRuntimeInstalledToast": "Node.js 运行时已安装",
+  "nodeRuntimeFailedToast": "安装失败：{code}",
+  "nodeRuntimePhasePreparing": "准备中…",
+  "nodeRuntimePhaseDownloading": "下载中…",
+  "nodeRuntimePhaseVerifying": "校验中…",
+  "nodeRuntimePhaseExtracting": "解压中…",
+  "nodeRuntimePhaseHost": "安装插件宿主…",
+  "nodeRuntimePhaseDone": "完成"
 }

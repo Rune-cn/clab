@@ -20852,4 +20852,51 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get pluginsMarketTagAll => 'All';
+
+  @override
+  String get nodeRuntimeTitle => 'Node.js runtime';
+
+  @override
+  String get nodeRuntimeSubtitle =>
+      'Runs JavaScript plugins inside the workspace. The @clab/node-host server needs it.';
+
+  @override
+  String nodeRuntimeInstalled(String version) {
+    return 'Installed $version';
+  }
+
+  @override
+  String get nodeRuntimeNotInstalled => 'Not installed';
+
+  @override
+  String get nodeRuntimeInstall => 'Install';
+
+  @override
+  String get nodeRuntimeReinstall => 'Reinstall';
+
+  @override
+  String get nodeRuntimeInstalledToast => 'Node.js runtime installed';
+
+  @override
+  String nodeRuntimeFailedToast(String code) {
+    return 'Install failed: $code';
+  }
+
+  @override
+  String get nodeRuntimePhasePreparing => 'Preparing…';
+
+  @override
+  String get nodeRuntimePhaseDownloading => 'Downloading…';
+
+  @override
+  String get nodeRuntimePhaseVerifying => 'Verifying the checksum…';
+
+  @override
+  String get nodeRuntimePhaseExtracting => 'Extracting…';
+
+  @override
+  String get nodeRuntimePhaseHost => 'Installing the plugin host…';
+
+  @override
+  String get nodeRuntimePhaseDone => 'Done';
 }

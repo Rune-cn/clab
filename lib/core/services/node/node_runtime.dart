@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:archive/archive_io.dart';
@@ -6,6 +7,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 
+import 'package:Kelivo/core/models/plugin.dart';
 import 'package:Kelivo/core/services/node/node_release_catalog.dart';
 import 'package:Kelivo/utils/app_directories.dart';
 
@@ -518,6 +520,80 @@ class NodeRuntimeService {
         guestPath.startsWith('/') ? guestPath.substring(1) : guestPath;
     return File(p.join(rootfs.path, relative));
   }
+
+  /// Writes every enabled JS plugin into [guestHostRoot] and rewrites
+  /// plugins.json, so host.mjs loads exactly the plugins the user switched on.
+  ///
+  /// Packages without a script entry are skipped: the host can only import
+  /// JavaScript, and Lua plugins keep running through the in-app runtime.
+  Future<int> syncPlugins(List<PluginRecord> plugins) async {
+    final rootfs = await _requireRootfs();
+    final hostDir = Directory(_hostFile(rootfs, guestHostRoot).path);
+    await hostDir.create(recursive: true);
+    final pluginsDir = Directory(p.join(hostDir.path, 'plugins'));
+
+    final entries = <Map<String, Object?>>[];
+    final keep = <String>{};
+    for (final plugin in plugins) {
+      if (!plugin.enabled) continue;
+      final entry = plugin.manifest.entry.trim();
+      if (!_isJavaScript(entry)) continue;
+      if (!plugin.files.containsKey(entry)) continue;
+      final id = _safeSegment(plugin.manifest.id);
+      if (id.isEmpty) continue;
+      final target = Directory(p.join(pluginsDir.path, id));
+      for (final file in plugin.files.entries) {
+        final relative = _packageRelative(file.key);
+        if (relative == null) continue;
+        final out = File(p.join(target.path, relative));
+        if (!p.isWithin(target.path, out.path)) continue;
+        await out.parent.create(recursive: true);
+        await out.writeAsString(file.value, flush: false);
+      }
+      keep.add(id);
+      entries.add(<String, Object?>{
+        'id': plugin.manifest.id,
+        'entry': _packageRelative(entry),
+        'enabled': true,
+        'config': plugin.values,
+      });
+    }
+
+    if (await pluginsDir.exists()) {
+      await for (final child in pluginsDir.list()) {
+        if (!keep.contains(p.basename(child.path))) {
+          await child.delete(recursive: true);
+        }
+      }
+    }
+
+    final body = const JsonEncoder.withIndent(
+      '  ',
+    ).convert(<String, Object?>{'plugins': entries});
+    await _hostFile(rootfs, guestPluginsPath).writeAsString('$body\n');
+    return entries.length;
+  }
+
+  static bool _isJavaScript(String path) {
+    final lower = path.toLowerCase();
+    return lower.endsWith('.js') ||
+        lower.endsWith('.mjs') ||
+        lower.endsWith('.cjs');
+  }
+
+  /// Package-relative path with forward slashes, or null when it escapes.
+  static String? _packageRelative(String path) {
+    final value = path.trim().replaceAll('\\', '/');
+    if (value.isEmpty) return null;
+    if (value.startsWith('/')) return null;
+    if (RegExp(r'^[A-Za-z]:').hasMatch(value)) return null;
+    final clean = p.posix.normalize(value);
+    if (clean == '.' || clean.startsWith('../') || clean == '..') return null;
+    return clean;
+  }
+
+  static String _safeSegment(String id) =>
+      id.trim().replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
 
   static Future<void> _deleteIfExists(File file) async {
     try {

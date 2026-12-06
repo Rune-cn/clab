@@ -629,10 +629,15 @@ class PluginRecord {
     this.enabled = false,
     this.granted = const <PluginPermission>{},
     this.values = const <String, Object?>{},
+    this.files = const <String, String>{},
   });
 
   final PluginManifest manifest;
   final String script;
+
+  /// Package files (relative path to UTF-8 text) kept so a JS entry can be
+  /// unpacked into the workspace plugin host without the original archive.
+  final Map<String, String> files;
   final bool builtIn;
   final bool enabled;
   final Set<PluginPermission> granted;
@@ -653,6 +658,7 @@ class PluginRecord {
     bool? enabled,
     Set<PluginPermission>? granted,
     Map<String, Object?>? values,
+    Map<String, String>? files,
   }) => PluginRecord(
     manifest: manifest ?? this.manifest,
     script: script ?? this.script,
@@ -660,6 +666,7 @@ class PluginRecord {
     enabled: enabled ?? this.enabled,
     granted: granted ?? this.granted,
     values: values ?? this.values,
+    files: files ?? this.files,
   );
 
   Map<String, dynamic> toJson() => {
@@ -669,6 +676,7 @@ class PluginRecord {
     'enabled': enabled,
     'granted': granted.map((e) => e.name).toList(),
     'values': values,
+    'files': files,
   };
 
   static PluginRecord? fromJson(Map<String, dynamic> json) {
@@ -692,6 +700,13 @@ class PluginRecord {
         values[key.toString()] = value;
       });
     }
+    final files = <String, String>{};
+    final rawFiles = json['files'];
+    if (rawFiles is Map) {
+      rawFiles.forEach((key, value) {
+        if (value is String) files[key.toString()] = value;
+      });
+    }
     return PluginRecord(
       manifest: manifest,
       script: (json['script'] as String?) ?? '',
@@ -699,19 +714,28 @@ class PluginRecord {
       enabled: json['enabled'] == true,
       granted: granted,
       values: values,
+      files: files,
     );
   }
 }
 
 class PluginBundle {
-  const PluginBundle({required this.manifest, required this.script});
+  const PluginBundle({
+    required this.manifest,
+    required this.script,
+    this.files = const <String, String>{},
+  });
 
   final PluginManifest manifest;
   final String script;
 
+  /// Text files of the package (relative path to UTF-8 content).
+  final Map<String, String> files;
+
   String encode() => const JsonEncoder.withIndent('  ').convert({
     'manifest': manifest.toJson(),
     'script': script,
+    'files': files,
   });
 
   static PluginBundle? decode(String raw) {
@@ -722,9 +746,17 @@ class PluginBundle {
         (json['manifest'] as Map).cast<String, dynamic>(),
       );
       if (manifest == null) return null;
+      final files = <String, String>{};
+      final rawFiles = json['files'];
+      if (rawFiles is Map) {
+        rawFiles.forEach((key, value) {
+          if (value is String) files[key.toString()] = value;
+        });
+      }
       return PluginBundle(
         manifest: manifest,
         script: (json['script'] as String?) ?? '',
+        files: files,
       );
     } catch (_) {
       return null;

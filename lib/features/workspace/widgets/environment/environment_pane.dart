@@ -9,6 +9,7 @@ import 'package:Kelivo/features/workspace/widgets/files/workspace_prompts.dart';
 import 'package:Kelivo/features/workspace/pages/environment_variables_page.dart';
 import 'environment_dependencies_section.dart';
 import 'native_shell_dialog.dart';
+import 'node_runtime_row.dart';
 import 'package:Kelivo/core/services/workspace/desktop_process_runtime.dart';
 import 'package:Kelivo/features/settings/widgets/custom_theme_widgets.dart';
 import 'dart:async';
@@ -830,6 +831,8 @@ class _StatusCard extends StatelessWidget {
                   ),
                 ),
               ],
+              const IosRowDivider(),
+              const NodeRuntimeRow(),
             ],
             const SizedBox(height: 8),
           ],

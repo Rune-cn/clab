@@ -235,7 +235,35 @@ class PluginBundleCodec {
         details: details,
       ),
       script: script,
+      files: _textFiles(files),
     );
+  }
+
+  /// Text files worth keeping so a runtime can load them from disk later.
+  static Map<String, String> _textFiles(Map<String, Uint8List> files) {
+    const allowed = <String>{
+      '.js',
+      '.mjs',
+      '.cjs',
+      '.json',
+      '.md',
+      '.markdown',
+      '.svg',
+      '.txt',
+      '.yaml',
+      '.yml',
+    };
+    const maxBytes = 512 * 1024;
+    final out = <String, String>{};
+    for (final entry in files.entries) {
+      if (out.length >= 64) break;
+      if (!allowed.contains(p.posix.extension(entry.key).toLowerCase())) {
+        continue;
+      }
+      if (entry.value.length > maxBytes) continue;
+      out[entry.key] = utf8.decode(entry.value, allowMalformed: true);
+    }
+    return out;
   }
 
   /// Zip used for export and for the plugin development tools.
@@ -323,6 +351,9 @@ class PluginBundleCodec {
     });
 
     if (manifest.readme.trim().isNotEmpty) addText('README.md', manifest.readme);
+    // Files kept from the original package; an already written path wins so the
+    // manifest and the entry script stay authoritative.
+    bundle.files.forEach(addText);
     if (bundle.script.trim().isNotEmpty) {
       final entry = manifest.entry.trim().isEmpty
           ? 'main.lua'

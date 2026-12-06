@@ -382,4 +382,30 @@ void main() {
 
     await session.close();
   });
+
+  test('a JS package keeps its source files through a zip round trip', () {
+    final bundle = PluginBundle(
+      manifest: const PluginManifest(
+        id: 'demo.js',
+        name: 'Demo JS',
+        version: '1.0.0',
+        description: 'A scripted plugin',
+        entry: 'index.mjs',
+      ),
+      script: '',
+      files: const <String, String>{
+        'index.mjs': 'export function apply(ctx) {}\n',
+        'lib/helper.js': 'export const answer = 42;\n',
+      },
+    );
+
+    final decoded = PluginBundleCodec.decodeZip(
+      PluginBundleCodec.encodeZip(bundle),
+    );
+
+    expect(decoded, isNotNull);
+    expect(decoded!.files['index.mjs'], contains('export function apply'));
+    expect(decoded.files['lib/helper.js'], contains('answer = 42'));
+    expect(decoded.manifest.entry, 'index.mjs');
+  });
 }
