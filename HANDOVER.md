@@ -66,6 +66,10 @@
 | 3e80d077a | feat(branding): 通知标题、后台卡片、窗口/托盘标题、关于页、电话控制服务名与本地化任务标题全部显示 clab（见 §1.7） |
 | 803fbc462 | docs(readme): README 与 README_ZH_CN 重写为本分支说明，删除赞助/社群/商店内容 |
 | 744f87571 | chore(providers): 删除 8 家内置广告/赞助供应商（含默认 baseUrl、余额特判、试用 key、品牌图标与营销卡片），见 §1.8 |
+| 862159e6c | feat(plugins): Lua 插件系统——独立插件分区、按助手启用、脚本注入、联网/文件权限、本地导入导出与远程仓库，见 §1.9 |
+| 9ef684746 | feat(plugins): 聊天工具面板挂插件选择、详情页导出 .clabplugin，并把注入与请求执行器的权限判定改为按用户授权（不是清单声明），见 §1.9 |
+| d8f7ffe83 | feat(plugins): 内置 MCP 去掉 kelivo 名、新增插件开发 MCP、应用图标转 SVG、APK 只留 arm64-v8a，见 §1.10 |
+| 89a433f47 | feat(plugins): 插件改按 DSH 包规范实现——package.json/exports/图标/本地化/详情文档/tools 注册/UI 插槽，见 §1.11 |
 
 均已推送到 origin/master（构建提交为最新一条，hash 见 git log）。注：本次网络对 github.com 间歇性不可达，推送用重试才成功；若 clone/push 报 connection reset，重试即可。
 
@@ -318,6 +322,46 @@ end
 
 - android/app/build.gradle.kts 三处改动：defaultConfig.ndk.abiFilters += arm64-v8a；externalNativeBuild.cmake 的 abiFilters 同上；packaging.jniLibs.excludes += lib/armeabi-v7a/** 与 lib/x86_64/**。最后一条是关键：ndk.abiFilters 只约束本工程编译的 .so，依赖 AAR 里预编译的 .so 仍会按三个 ABI 全部进来（实测只改前两处，APK 里仍是 20/14/14 个 arm64/v7a/x86_64 库）。构建用 flutter build apk --release --target-platform android-arm64。
 - 校验：解包只应有 lib/arm64-v8a/（20 个 .so），aapt2 dump badging 的 native-code 只有 'arm64-v8a'；包体从 130.5 MB 降到 49.6 MB。README.md:61 与 README_ZH_CN.md:61 的下载表也同步改成只列 arm64-v8a（x86_64 模拟器与 32 位真机不再支持）。
+
+### 1.11 DSH 插件包三层对齐（2026-12-06）
+
+插件从「一段 Lua 脚本」升级为 DeepSeek Harness（DSH）式的包：一个 bundle 带清单、各语言标题、单图详情文档、图标（SVG 或 png/jpeg/webp）、files 声明与可选 README，导入时校验；运行层把插件暴露成 MCP 工具，界面层提供三个插槽。
+
+#### 1.11.1 包规范与校验（lib/core/plugins/plugin_bundle_codec.dart）
+
+- decodeZip 现在优先识别 package.json：顶层 icon 优先于 exports['./icon']；exports['./locale/*.json'] 决定 locale 目录；exports['.'] 决定入口；另外读 files[] 与 dsh.bundle / clab.bundle 段。旧的 plugin.json / manifest.json 仍被接受，两者共存时以 package.json 为准。
+- 路径安全统一走 _cleanRelative：绝对路径、盘符、URL、含 .. 的越界路径一律丢弃，并记 warning 'ignored unsafe package path: ...'。zip 内符号链接必须查 ArchiveFile.symbolicLink（它的 isFile 仍为 true），解析到包内目标；逃逸或目标缺失则丢弃并记 symlink warning。
+- 图标上限 256 KiB（超限 warning 并忽略）；SVG 存原文，png/jpeg/webp 存 base64 payload。详情文档缺失、越界或超 1 MiB 一律 PluginDetail(error: ...) —— 声明了却读不到就是错误，不回落 README；detail 单图超 5 MiB 只记 warning 并保留正文。没有 locale 声明 detail 时才回落到包内 README（path 'README.md'）。
+- encodeZip 写出 plugin.json + locale/<lang>.json（含 meta.detail）+ 图标落地文件（icon.svg / icon.png|jpeg|webp）+ docs/DETAIL[.lang].md + docs/preview.<ext> + README.md + 入口脚本；正文里没有图片行而 detail 有图时，自动补一行 ![alt](preview.<ext>)。
+- 旧记录迁移：PluginStore.decodeItem 走 PluginBundleCodec.migrateManifest，把 docs + previews 合成 details（path 由 detailPath(lang) 给出，image 取 previews 的 svg），不再要求正文里含图片行。
+
+#### 1.11.2 tools 运行层（lib/core/services/mcp/plugin_tools/plugin_tools_server.dart）
+
+- 新增内置 MCP 服务器 clab_plugin_tools，名字 '@clab/plugin-tools' 0.1.0，默认 disabled。tools/list 汇总每个已启用插件的 tools，命名 plugin_<pluginId>_<tool>（前缀 plugin_、总长 ≤64、重名加 _2）；schema 取自 PluginTool.parameters（缺省 type: object / properties: {}）。
+- tools/call 把 arguments JSON 编码成一个字符串传给 Lua 函数（tool.handler 优先，支持点路径），返回值原样回传；失败返回 result 级 isError: true，正文是 {error: unknown_tool|invalid_arguments|tool_failed, tool, message} 的 JSON。
+- Lua 桥在 PluginLuaBridge：toolScript / expressionScript 生成一段追加 on_request 的脚本，运行时经 _G 解析目标、pcall 调用，用 system_prompt_append 把结果带出，失败值带 @@clab-error@@ 前缀；decode 负责解包。
+
+#### 1.11.3 界面插槽（lib/core/plugins/plugin_slots.dart / lib/features/plugins/widgets/plugin_slot_host.dart）
+
+- PluginSlot 常量：composerDock = 'conversation.composer.dock'、messageFooter = 'conversation.message.footer'、homeBanner = 'home.banner'；PluginSlots.entriesFor(records, slotId) 只返回 enabled 且声明了该插槽的条目。
+- PluginSlotHost 读 context.watch<PluginProvider>().activesFor(assistantId)，空则 SizedBox.shrink()；每行是 PluginIcon(size 14) + 两行省略文本；文本以 = 开头时按 Lua 表达式求值，失败或为空回落作者写的原文。
+- 三个宿主已接入：聊天输入区（lib/features/home/widgets/chat_input_section.dart 的 Column 末尾）、消息底部（lib/features/chat/widgets/chat_message_widget.dart，非流式时）、首页（lib/features/home/pages/home_page.dart 的 _withHomeBanner，移动与平板两处）。
+
+#### 1.11.4 应用图标重新描摹
+
+- assets/app_icon.svg 从参数化三个椭圆环改成对母版平色区的真实轮廓描摹：6 个色区 path + 白底圆角 rect（rx 175），58,872 字节，纯 ASCII / LF，只有 svg + rect + path，没有 text / script / image / foreignObject / filter / 外链。
+- 度量（1024 对 1024，SvgPicture.string 在 Skia 上渲染）：MAE 22.652 -> 1.211，ΔE>5 像素占比 21.55% -> 2.03%，99.5% 的残差落在参考图边缘 1.5px 以内，属抗锯齿相位差。代价是可编辑性：约 1,115 个顶点，改配色只等于重做。
+
+#### 1.11.5 本轮修掉的缺陷
+
+- lib/core/models/plugin.dart 的 toJson 同时写了 'icon'（字符串）与 'icon'（iconData map），后者覆盖前者，导致任何带图标数据的清单导出后读不回来（fromJson 拿到 map 就抛类型错误，PluginBundle.decode 还会静默吞掉）。改为 iconData 独立 key，fromJson 兼容旧记录里 'icon' 直接是 map 的形态，并补了回归测试。
+- migrateManifest 原先只在正文含图片行时才挂 previews，旧记录会丢详情图；改为 previews 非空即挂。
+- plugin_tools_server_test 里三条 isError 断言读错了层级（读 content 项而不是 result），属测试 bug。
+
+#### 1.11.6 测试与已知限制
+
+- 新增 test/core/plugins/plugin_bundle_dsh_test.dart（15 条）、test/core/plugins/plugin_slots_test.dart（6 条）、test/core/services/mcp/plugin_tools_server_test.dart（11 条），plugin_test.dart 增 1 条图标往返。插件相关与受影响面共 282 条跑通（含 266 条批量回归），dart analyze --fatal-infos lib test 无问题。
+- 已知限制：tools/list 只看全局 enabled，不区分助手级激活（同一插件对每个会话都可见）；插槽的 = 表达式每次求值起一个 isolate（1.8s 超时，期间显示原文）；tool handler 收到的参数是 JSON 字符串，脚本里要 clab.json_decode；encodeZip 写的是 plugin.json 而不是 package.json + dsh.bundle.patch，导出物与 DSH 同构但不能直接当 DSH 包装；目录形态（非 zip）导入未实现；detailMaxBytes / detailImageMaxBytes 未接配置，硬编码规范默认值。
 
 ---
 
@@ -600,6 +644,10 @@ SHA256 `5269ED6FA7337040514E06D41F7C95C91EF07EB34A20EC1EF42B956BEF0448D6`；
 加入 Lua 插件系统后再打一次（本节提交）：130,504,534 字节，SHA256 `2A0981053F6E767DEBA6F4F4AC7E484E797034B2E91852107372BEE327E029D7`（构建 2026-12-06 13:51，Gradle assembleRelease 243.0s），副本为 `clab-1.3.8-release-plugins.apk`（D:\dev\artifacts）与 `C:\Users\Administrator\Downloads\2\clab-1.3.8-release.apk`；aapt2 与 apksigner 结果同上（package app.clab / 1.3.8 / 91 / label clab / 证书 fdb739f8…57a5）。
 
 内置 MCP 改名、插件开发 MCP、DSH 式插件包与 arm64-only 之后（§1.10 提交）：49,630,949 字节，SHA256 `0AD42C1A59A590291B063EC4B0BDA89B7C723886B635BA0C6D95598D400FE116`（构建 2026-12-06 15:25，Gradle assembleRelease 39.4s），副本为 `clab-1.3.8-release-arm64.apk`（D:/dev/artifacts）与 C:/Users/Administrator/Downloads/2/clab-1.3.8-release.apk。这次包体从 130.5 MB 掉到 49.6 MB：lib/ 下只剩 arm64-v8a 的 20 个 .so（aapt2 的 native-code 也只有 arm64-v8a），package/version/label/证书全部与上一版一致。注意首次改完 gradle 重打仍是 130 MB、三 ABI 齐全——ndk.abiFilters 管不到依赖 AAR 里的预编译 .so，必须配合 packaging.jniLibs.excludes 才会真的瘦下来（见 §1.10.5）。
+
+DSH 式插件包三层对齐之后（89a433f47，本节提交）：`build/app/outputs/flutter-apk/app-release.apk` 49,694,173 字节，SHA256 `6B664AB08975C36DBCF723F76BEAB0BCD0AA8E57E127E4396EF5604FBEA8D98D`（构建 2026-12-06 16:42，Gradle assembleRelease 157.1s），副本 `D:\dev\artifacts\clab-1.3.8-release-dshplugins-arm64.apk` 与 `C:\Users\Administrator\Downloads\2\clab-1.3.8-release.apk`。核对：aapt2 `package: name='app.clab' versionCode='91' versionName='1.3.8'`、minSdk 24 / targetSdk 36 / compileSdk 36、`application-label:'clab'`、`native-code: 'arm64-v8a'`（只有一种 ABI）；apksigner 证书 SHA-256 仍是 `fdb739f8…57a5`（DN `CN=clab, OU=clab, O=clab, L=Unknown, ST=Unknown, C=CN`）。
+
+这次构建连续两次 Gradle daemon 猝死，日志里没有 FAILURE 正文、只有 shutdown hook 的 `IllegalStateException: Cannot start managing file contention`，真因写在 `android/hs_err_pid4200.log` 头部：`There is insufficient memory for the Java Runtime Environment to continue.` / `Native memory allocation (mmap) failed to map 4194304 bytes. Error detail: G1 virtual space`。是 `android/gradle.properties` 的 `org.gradle.jvmargs=-Xmx8G -XX:MaxMetaspaceSize=4G` 在这台 16 GB、空闲不足 7 GB 的机器上直接要不到地址空间（JVM 连崩溃报告都只写了一半）。临时改为 `-Xmx3G -XX:MaxMetaspaceSize=1G`，并补 `org.gradle.workers.max=4` 与 `kotlin.daemon.jvmargs=-Xmx1536m`，一次通过；这三条**没有提交**，构建后已 `git checkout -- android/gradle.properties`。同机器上若有别的 Gradle 项目在跑 daemon，先 `gradlew --stop` 再打，否则内存仍可能不够。
 
 这次重打暴露了本机缺 GNU make：libsodium 的安卓钩子一旦需要重编（改过 pub-cache 里 sodium 的 hook/build.dart 就会让 `.dart_tool/hooks_runner` 缓存失效），configure 就报 `./configure: line 3292: make: command not found` → `config.status: error: Something went wrong bootstrapping makefile fragments`，随后是误导性的 `clang: error: argument to '-V' is missing` 与 `./conftest: cannot execute binary file`。已用 `winget install ezwinports.make` 装 GNU Make 4.4.1（`C:\Users\Administrator\AppData\Local\Microsoft\WinGet\Links\make.exe`，该目录本就在 PATH 里），之后构建通过。另注意：把 sodium 的 hook/build.dart 恢复成原包字节（1666 字节，sha256 `61AF1B97…C6B828`，可用 `https://pub.flutter-io.cn/api/archives/sodium-4.1.0%2B1.tar.gz` 比对）并不能让旧缓存复用，仍会重跑 configure——所以要么保持 make 可用，要么别动 pub-cache 里的钩子。
 
