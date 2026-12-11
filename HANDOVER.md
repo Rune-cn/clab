@@ -1025,8 +1025,10 @@ JS 插件宿主接上提示词与插槽之后（82e429e06 已构建为 run 47647
 
 本轮（§1.20 插件工具跟随助手开关）再出一版：CI run 48779318812（HEAD `b4a622967`）产出 `Kelivo_android_1.3.9+92_b4a622967_arm64-v8a.apk`，50,133,824 字节，SHA256 `93435818C00C8DB7767AFB50FF30349631EAFAB3E70F78DF7230DBD576DBAC08`（2026-12-11 落盘），副本同上两处（`D:\dev\artifacts\clab-1.3.9-release-arm64-ci.apk`、`C:\Users\Administrator\Downloads\2\clab-1.3.9-release.apk`）。核对：aapt2 仍是 `package: name='app.clab' versionCode='92' versionName='1.3.9'`、`application-label:'clab'`、`native-code: 'arm64-v8a'`；apksigner 证书 SHA-256 仍 `fdb739f8…57a5`。
 
-D:\dev\tmp\ins_apk_720.cjs
+同一轮把 `@clab/node-host` 的工具也纳入开关（§1.20.2 新增两条）：CI run 48782907597（HEAD `f97b9d0c5`）产出 `Kelivo_android_1.3.9+92_f97b9d0c5_arm64-v8a.apk`，50,134,536 字节，SHA256 `46D4BF686E9F4BD96287BE2CF39BA3CB2A538F4091DD96976EA74741155483F9`（2026-12-11 落盘），副本同上两处。核对：aapt2 `package: name='app.clab' versionCode='92' versionName='1.3.9'`、minSdk 24 / targetSdk 36 / compileSdk 36、`application-label:'clab'`、`native-code: 'arm64-v8a'`；apksigner 证书 SHA-256 仍是 `fdb739f8…57a5`。包内 `assets/flutter_assets/assets/plugin_host/host.mjs` 19,402 字节，含 `function toolOwners()` 与两处 `tool_owners`（`prompt_contributions` 与 `host_status`），即宿主侧归属表确实进了包；老用户升级后由 `NodeRuntimeService.ensureHostInstalled()` 重写 rootfs 里的 host.mjs 生效。
 
+
+再一版（§1.21 状态卡一键启用/安装）：CI run 48786961110（HEAD `f23905441`）产出 `Kelivo_android_1.3.9+92_f23905441_arm64-v8a.apk`，50,136,440 字节，SHA256 `D4BA48334A3FACED3D6DBA24DBDFFEA50DB44894D07046B8A49027EB00F01C92`（2026-12-11 落盘），副本同上两处。核对：aapt2 `package: name='app.clab' versionCode='92' versionName='1.3.9'`、`application-label:'clab'`、`native-code: 'arm64-v8a'`；apksigner 证书 SHA-256 仍是 `fdb739f8…57a5`。`lib/arm64-v8a/libapp.so` 按 Latin1 命中 `plugin-host-action`（偏移 4,477,207）与 `@clab/node-host is turned off`（2,679,737），即 §1.21 的卡上按钮确实进了包。
 
 ### 7.8 开发目录搬到 D 盘（本机现状）
 
