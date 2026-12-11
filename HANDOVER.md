@@ -1080,6 +1080,7 @@ JS 插件宿主接上提示词与插槽之后（82e429e06 已构建为 run 47647
 
 再一版（§1.22 插槽卡片与会话内刷新）：CI run 48792151679（HEAD `529bd7257`）产出 `Kelivo_android_1.3.9+92_529bd7257_arm64-v8a.apk`，50,139,492 字节，SHA256 `28A7406915F2298E70C5F9ACAD1F1877DDD5D1E00D5B442F8A7F2A022B3445A8`（2026-12-11 落盘），副本同上两处。核对：aapt2 `package: name='app.clab' versionCode='92' versionName='1.3.9'`、`application-label:'clab'`、`native-code: 'arm64-v8a'`（仅此一项）；apksigner 证书 SHA-256 仍是 `fdb739f8…57a5`。
 
+再一版（§1.23 插件运行时会按需自动开启、记录级开关即激活）：CI run 48797458469（HEAD `55a8bfd76`）产出 `Kelivo_android_1.3.9+92_55a8bfd76_arm64-v8a.apk`，50,141,568 字节，SHA256 `0E677D681177CFDA4B4293FFEEF62388DC5109A3ED9DC8EB492A3AA918D037D7`（2026-12-11 落盘），副本同上两处。
 ### 7.8 开发目录搬到 D 盘（本机现状）
 
 - 主仓库：`D:\dev\clab`。由 `robocopy C:\Users\Administrator\Downloads\2\clab D:\dev\clab /E /XD build .dart_tool .gradle`
