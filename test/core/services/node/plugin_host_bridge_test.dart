@@ -121,9 +121,37 @@ void main() {
 
       expect(slots, hasLength(1));
       expect(slots.single.pluginId, 'p1');
-      expect(slots.single.text, ' draft helper ');
+      expect(slots.single.text, 'draft helper');
       expect(slots.single.icon, '*');
       expect(slots.single.order, 2);
+    });
+
+    test('keeps the card descriptor a plugin composes', () async {
+      final bridge = _bridge((serverId, tool, args) async {
+        return _text(
+          '{"slots":['
+          '{"plugin_id":"p1","slot_id":"s","kind":"card","text":"Limit reached",'
+          '"title":"Limit reached","subtitle":"Three of three drafts used.",'
+          '"tone":"warning","icon":"!","order":1},'
+          '{"plugin_id":"p2","slot_id":"s","title":"Title only","tone":"chartreuse"},'
+          '{"plugin_id":"p3","slot_id":"s","kind":"card","subtitle":"Subtitle only"}'
+          '],"errors":[]}',
+        );
+      });
+
+      final slots = await bridge.slots(slotId: 's');
+
+      expect(slots, hasLength(3));
+      expect(slots[0].isCard, isTrue);
+      expect(slots[0].title, 'Limit reached');
+      expect(slots[0].subtitle, 'Three of three drafts used.');
+      expect(slots[0].tone, HostSlotEntry.toneWarning);
+      expect(slots[0].icon, '!');
+      // A card without a body still needs a line to show.
+      expect(slots[1].text, 'Title only');
+      expect(slots[1].isCard, isFalse);
+      expect(slots[1].tone, HostSlotEntry.toneNeutral);
+      expect(slots[2].text, 'Subtitle only');
     });
 
     test('returns an empty list when the payload has no slots', () async {

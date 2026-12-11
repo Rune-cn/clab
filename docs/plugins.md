@@ -203,8 +203,26 @@ by the `@clab/node-host` MCP server; Lua packages that declare `tools` are
 served by `@clab/plugin-tools`.
 
 Known slot ids: `conversation.composer.dock`, `conversation.message.footer`,
-`home.banner`. A slot value is text (optionally a two-character glyph); the
-wider DSH component-factory contract is not implemented.
+`home.banner`. A registration returns one value or an array of them, and a
+function receives the request context (`model`, `providerId`, `assistantId`,
+`conversationId`, `userText`). A value is either a string, which is one line of
+text, or an object:
+
+| field | meaning |
+| --- | --- |
+| `text` | the line to show; a card uses it as its headline when `title` is absent |
+| `title` | headline of a card |
+| `subtitle` | second line of a card |
+| `kind` | `text` (default) or `card` |
+| `tone` | `neutral` (default), `info`, `success`, `warning`, `danger` — tints a card |
+| `icon` | a two-character glyph; anything longer falls back to the package icon |
+| `order` | lower numbers render first |
+
+A card is the closest thing to DSH's component factory that survives the
+process boundary: the plugin describes the row, the app draws it with the
+current theme. Shipping Flutter widgets from JavaScript is still out of scope.
+The app re-reads the rows when the open conversation or its message list
+changes, so a card can reflect the turn that just finished.
 
 ## 7. Permissions
 

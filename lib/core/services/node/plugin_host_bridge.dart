@@ -11,32 +11,77 @@ class HostSlotEntry {
     required this.pluginId,
     required this.slotId,
     required this.text,
+    this.title,
+    this.subtitle,
+    this.kind = kindText,
+    this.tone = toneNeutral,
     this.icon,
     this.order = 0,
   });
 
+  /// A single line of text, the shape every host supported first.
+  static const String kindText = 'text';
+
+  /// A small card with a title and an optional subtitle.
+  static const String kindCard = 'card';
+
+  static const String toneNeutral = 'neutral';
+  static const String toneInfo = 'info';
+  static const String toneSuccess = 'success';
+  static const String toneWarning = 'warning';
+  static const String toneDanger = 'danger';
+
   final String pluginId;
   final String slotId;
+
+  /// The one line the row shows; for a card this is the title.
   final String text;
+  final String? title;
+  final String? subtitle;
+  final String kind;
+  final String tone;
   final String? icon;
   final num order;
+
+  bool get isCard => kind == kindCard;
+
+  static String? _trimmed(Object? value) {
+    if (value is! String) return null;
+    final text = value.trim();
+    return text.isEmpty ? null : text;
+  }
 
   static HostSlotEntry? fromJson(Object? raw) {
     if (raw is! Map) return null;
     final pluginId = raw['plugin_id'];
     final slotId = raw['slot_id'];
-    final text = raw['text'];
-    if (pluginId is! String || slotId is! String || text is! String) return null;
-    if (text.trim().isEmpty) return null;
-    final icon = raw['icon'];
+    if (pluginId is! String || slotId is! String) return null;
+    final title = _trimmed(raw['title']);
+    final subtitle = _trimmed(raw['subtitle']);
+    final text = _trimmed(raw['text']) ?? title ?? subtitle;
+    if (text == null) return null;
     final order = raw['order'];
     return HostSlotEntry(
       pluginId: pluginId,
       slotId: slotId,
       text: text,
-      icon: icon is String && icon.isNotEmpty ? icon : null,
+      title: title,
+      subtitle: subtitle,
+      kind: raw['kind'] == kindCard ? kindCard : kindText,
+      tone: _tone(raw['tone']),
+      icon: _trimmed(raw['icon']),
       order: order is num ? order : 0,
     );
+  }
+
+  static String _tone(Object? value) {
+    return switch (value) {
+      toneInfo => toneInfo,
+      toneSuccess => toneSuccess,
+      toneWarning => toneWarning,
+      toneDanger => toneDanger,
+      _ => toneNeutral,
+    };
   }
 }
 

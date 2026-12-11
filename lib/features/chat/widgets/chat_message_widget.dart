@@ -4498,6 +4498,7 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
                 child: PluginSlotHost(
                   slotId: PluginSlot.messageFooter,
                   assistantId: assistant?.id,
+                  conversationId: widget.message.conversationId,
                 ),
               ),
             if (!widget.message.isStreaming &&

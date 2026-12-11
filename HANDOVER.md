@@ -523,7 +523,8 @@ DSH 插件本体是 cordis 包（JS），Android 上没有 Node 就永远跑不�
 - tools/list 不按助手过滤：工具是进程级注册的；`_buildMcpToolDefinitions` 会在下发前按助手过滤应用内插件工具与 node-host 插件工具（见 §1.20）。
 - 宿主贡献的 slot 文案不支持 `=` 开头的 Lua 表达式（那是应用内插件的能力）。
 - 宿主没安装或 `@clab/node-host` 停用时整条链路静默为空：现在由状态卡提示，并可直接在卡上启用或安装（§1.17.1 / §1.21）。
-- 每个挂载点的一次构建最多触发一次 MCP 往返；同一会话内不会主动刷新插槽内容。
+- 每个挂载点的一次构建最多触发一次 MCP 往返；会话切换或消息条数变化会重新取行（§1.22），就地编辑同一条消息不会。
+- 宿主插槽可以声明卡片（`kind` / `tone` / `title` / `subtitle`，见 §1.22），但仍是描述符，不是 Flutter 组件工厂。
 
 #### 1.16.6 脚手架模板（94c903da4）
 
@@ -693,6 +694,31 @@ DSH 插件本体是 cordis 包（JS），Android 上没有 Node 就永远跑不�
 - 新增 `test/features/plugins/plugin_host_status_card_test.dart` 3 条：无 JS 包时不渲染按钮；未启用时显示「@clab/node-host is turned off」且点按钮后 `getById('clab_node_host').enabled` 变真；启用后（注入 `runtimeReady`）显示「JS plugins need the Node runtime」与「Install」。
 - 回归：`test/core/plugins` 54、`test/core/services/node` 20 全通过。
 
+### 1.22 插件插槽的结构化条目与会话内刷新
+
+#### 1.22.1 缺口
+
+§1.16.5 留下两条限制：宿主插槽只接受一行文本（DSH 那边可以注册组件工厂），以及同一会话里插槽拿到一次就不再变（缓存键只有 slotId / assistantId / 启用插件签名）。结果是插件没法在界面上表达「卡片」，也没法在回合结束后更新自己。
+
+#### 1.22.2 做法
+
+- `assets/plugin_host/host.mjs`：`registerSlot` 接受 `kind`（`text` | `card`）、`title`、`subtitle`、`tone`（`neutral` / `info` / `success` / `warning` / `danger`）、`icon`、`order`，校验条件从「必须有 text」放宽到「text / title / subtitle 至少一个」。新增 `slotRow(entry, value)` 把注册声明与它产出的值归一成一行：字符串是文本行，对象可声明卡片；静态声明（没有 handler）在没有 `text` 时以声明本身作为值，否则只有 `title` 的卡片会被丢掉（这是本轮冒烟抓到的真 bug）。`slots_list` 输出的每行因此带上 `kind` / `title` / `subtitle` / `tone`，`text` 仍然总是有值，旧版本应用读到的还是同一行字。
+- `lib/core/services/node/plugin_host_bridge.dart`：`HostSlotEntry` 增加 `title` / `subtitle` / `kind` / `tone` 与常量 `kindText` / `kindCard` / `toneNeutral` … `toneDanger`、`bool get isCard`；`fromJson` 不再强制 `text`，改为 `text ?? title ?? subtitle` 兜底，未知 `tone` 一律回落 `neutral`。
+- `lib/features/plugins/widgets/plugin_slot_host.dart`：新增 `conversationId` 与 `hostEntries`（覆盖宿主查询，供测试与预览）；`_buildHostEntry` 按 `isCard` 分支——卡片是圆角 `Container`（`tone` 决定 `secondaryContainer` / `tertiaryContainer` / `errorContainer` / `surfaceContainerHighest`），标题 600 字重、副标题 `onSurfaceVariant`，字形仍走 `_hostLeading`（≤2 runes 当 emoji，否则包图标）。
+- 会话内刷新：`didChangeDependencies` 用 `context.read<ChatService>()`（取不到就吞掉，测试环境没有该 provider）挂监听，签名是 `conversationId|消息条数|末条消息 id`，变化时 `_revision++` 并 `setState`；`_hostEntries` 的缓存键加入 `conversationId` 与 `_revision`。流式增量不改条数也不改末条 id，所以不会每次 token 都去问宿主。`conversationId` 在消息底部由 `widget.message.conversationId` 显式传入，其余位置回落到 `ChatService.currentConversationId`。
+
+#### 1.22.3 验收
+
+- `dart analyze --fatal-infos lib test` → No issues found!。
+- 新增 `test/features/plugins/plugin_slot_host_test.dart` 3 条（卡片标题/副标题/字形渲染、无声明不渲染、同一输入不重复取行）；`plugin_host_bridge_test.dart` 增加「卡片描述符」1 条并把旧的 `text` 断言改成去空白后的值。两文件合计 11 条通过。
+- 批次：`test/features/plugins` + `test/core/services/node` 27 通过；`test/core/plugins` 54 通过；`test/core/services/mcp` 220 通过 1 跳过。
+- 宿主冒烟 `D:/dev/tmp/hostsmoke/smoke4.mjs`（node v22.23.2，插件 `plugin-slots.mjs`）：`conversation.composer.dock` 返回 4 行——两条文本（order 0）、`kind=card tone=info order=1`（函数按 `assistantId`/`conversationId` 生成）、`kind=card tone=warning order=2 icon=⚠`（静态声明），`errors` 为空；`assistant-2` 因为激活表里是空集返回 `[]`；全量查询能看到 `conversation.message.footer`。
+
+#### 1.22.4 仍有限制
+
+- 卡片是**描述符**，不是 Flutter 组件：插件不能自带布局、交互或本地化格式，只能选 `kind` / `tone` / 字形。
+- 刷新只在「会话切换 / 消息条数变化 / 末条消息 id 变化」时发生；就地编辑同一条消息、或只改设置里的非插件项，都不会立刻重取。
+- 消息底部之外的挂载点（输入框、工具面板、首页横幅）没有显式会话 id，依赖 `ChatService.currentConversationId`；拿不到时按空会话处理。
 ## 2. 产品能力（读懂这个仓库的前提）
 
 ### 2.1 模型与供应商

@@ -160,6 +160,17 @@ function createContext(plugin) {
   };
 }
 
+const SLOT_TONES = new Set(['neutral', 'info', 'success', 'warning', 'danger']);
+
+function slotTone(value) {
+  return typeof value === 'string' && SLOT_TONES.has(value) ? value : 'neutral';
+}
+
+function nonEmptyText(value) {
+  if (typeof value !== 'string') return undefined;
+  return value.trim().length > 0 ? value : undefined;
+}
+
 function registerSlot(pluginId, slotId, entry) {
   if (typeof slotId !== 'string' || slotId.length === 0) {
     throw new TypeError('ctx.slot.register(slotId, entry): slotId must be a non-empty string');
@@ -170,21 +181,62 @@ function registerSlot(pluginId, slotId, entry) {
       ? { text: entry }
       : entry;
   if (!declared || typeof declared !== 'object') {
-    throw new TypeError('ctx.slot.register(' + slotId + '): entry must be a string or an object');
+    throw new TypeError('ctx.slot.register(' + slotId + '): entry must be a string, a function or an object');
   }
   const handler = typeof declared.text === 'function' ? declared.text : null;
-  const text = typeof declared.text === 'string' ? declared.text : undefined;
-  if (!handler && (text === undefined || text.trim().length === 0)) {
-    throw new TypeError('ctx.slot.register(' + slotId + '): entry needs a text string or a function');
+  const text = nonEmptyText(declared.text);
+  const title = nonEmptyText(declared.title);
+  const subtitle = nonEmptyText(declared.subtitle);
+  if (!handler && !text && !title && !subtitle) {
+    throw new TypeError('ctx.slot.register(' + slotId + '): entry needs text, title or subtitle');
   }
   slots.push({
     pluginId,
     slotId,
     text,
+    title,
+    subtitle,
     handler,
-    icon: typeof declared.icon === 'string' ? declared.icon : undefined,
+    kind: declared.kind === 'card' ? 'card' : 'text',
+    icon: nonEmptyText(declared.icon),
+    tone: slotTone(declared.tone),
     order: Number.isFinite(declared.order) ? declared.order : 0,
   });
+}
+
+// One registered entry plus one value it produced become one slot row. A
+// string value is a plain text row; an object may instead describe a small
+// card, which is how a JavaScript plugin composes something richer than a
+// line of text without shipping Flutter code.
+function slotRow(entry, value) {
+  if (typeof value === 'string') {
+    const text = value.trim();
+    if (text.length === 0) return null;
+    return {
+      kind: entry.kind,
+      text,
+      title: entry.kind === 'card' ? text : undefined,
+      subtitle: entry.kind === 'card' ? entry.subtitle : undefined,
+      icon: entry.icon,
+      tone: entry.tone,
+      order: entry.order,
+    };
+  }
+  if (!value || typeof value !== 'object') return null;
+  const text = nonEmptyText(value.text);
+  const title = nonEmptyText(value.title);
+  const subtitle = nonEmptyText(value.subtitle);
+  if (!text && !title && !subtitle) return null;
+  const kind = value.kind === 'card' || entry.kind === 'card' || (!text && title) ? 'card' : 'text';
+  return {
+    kind,
+    text: text ?? title,
+    title: title ?? text,
+    subtitle,
+    icon: nonEmptyText(value.icon) ?? entry.icon,
+    tone: value.tone === undefined ? entry.tone : slotTone(value.tone),
+    order: Number.isFinite(value.order) ? value.order : entry.order,
+  };
 }
 
 function requestContext(args) {
@@ -258,22 +310,18 @@ async function slotEntries(args) {
     if (wanted && entry.slotId !== wanted) continue;
     if (active && !active.has(entry.pluginId)) continue;
     try {
-      const value = entry.handler ? await entry.handler(ctx) : entry.text;
+      // A static entry may describe a card instead of a line of text, so the
+      // declaration itself is the value when no handler produced one.
+      const value = entry.handler
+        ? await entry.handler(ctx)
+        : entry.text !== undefined
+          ? entry.text
+          : entry;
       const list = Array.isArray(value) ? value : [value];
       for (const each of list) {
-        if (typeof each === 'string') {
-          if (each.trim().length === 0) continue;
-          out.push({ plugin_id: entry.pluginId, slot_id: entry.slotId, text: each, icon: entry.icon, order: entry.order });
-          continue;
-        }
-        if (!each || typeof each !== 'object' || typeof each.text !== 'string' || each.text.trim().length === 0) continue;
-        out.push({
-          plugin_id: entry.pluginId,
-          slot_id: entry.slotId,
-          text: each.text,
-          icon: typeof each.icon === 'string' ? each.icon : entry.icon,
-          order: Number.isFinite(each.order) ? each.order : entry.order,
-        });
+        const row = slotRow(entry, each);
+        if (!row) continue;
+        out.push({ plugin_id: entry.pluginId, slot_id: entry.slotId, ...row });
       }
     } catch (error) {
       errors.push({ plugin_id: entry.pluginId, error: describeError(error) });
