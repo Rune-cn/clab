@@ -15,7 +15,8 @@ assistant, and two runtimes execute the parts that need code.
 Both kinds share the same package format, activation rules and settings UI.
 `PluginRecord.runsInNodeHost` is true when the package ships a `.js`, `.mjs`
 or `.cjs` entry; the Plugins page shows a banner when such a package is
-enabled but the runtime or the `@clab/node-host` server is missing.
+enabled but the runtime or the `@clab/node-host` server is missing, and the
+banner's button turns the server on or starts the runtime install.
 
 ## 2. Package layout
 
@@ -290,8 +291,9 @@ package still installs when the damage is recoverable.
 3. Send one message with the plugin enabled for the current assistant and
    inspect Settings - Logs: the plugin contribution appears as a `Plugin`
    context source.
-4. For a JavaScript package, install the Node runtime (Workspace -
-   Environment), enable `@clab/node-host`, then reopen the conversation.
+4. For a JavaScript package, use the button on the Plugins page banner (or
+   install the runtime under Workspace - Environment and enable
+   `@clab/node-host` yourself), then reopen the conversation.
 
 Unit tests that already cover the contract: `test/core/models/plugin_test.dart`,
 `test/core/plugins/plugin_bundle_dsh_test.dart`,

@@ -26362,11 +26362,12 @@
   "nodeRuntimePhaseExtracting": "Extracting…",
   "nodeRuntimePhaseHost": "Installing the plugin host…",
   "nodeRuntimePhaseDone": "Done",
+  "pluginsHostEnableAction": "Enable",
   "pluginsHostRuntimeTitle": "JS plugins need the Node runtime",
   "@pluginsHostRuntimeTitle": {
     "description": "Title of the banner shown when enabled JavaScript plugins cannot run because the workspace Node runtime is not installed."
   },
-  "pluginsHostRuntimeBody": "Install the workspace Node runtime under Workspace - Environment, then JS plugins can run.",
+  "pluginsHostRuntimeBody": "Press Install to add the workspace Node runtime; JS plugins start working as soon as it is in place.",
   "@pluginsHostRuntimeBody": {
     "description": "Body of the banner shown when enabled JavaScript plugins cannot run because the workspace Node runtime is not installed."
   },
@@ -26374,7 +26375,7 @@
   "@pluginsHostServerTitle": {
     "description": "Title of the banner shown when JavaScript plugins are enabled but the node host MCP server is disabled."
   },
-  "pluginsHostServerBody": "Enable the @clab/node-host server in MCP settings so JS plugins can run.",
+  "pluginsHostServerBody": "Enable @clab/node-host so JS plugins can run; it launches the workspace Node runtime.",
   "@pluginsHostServerBody": {
     "description": "Body of the banner shown when JavaScript plugins are enabled but the node host MCP server is disabled."
   },

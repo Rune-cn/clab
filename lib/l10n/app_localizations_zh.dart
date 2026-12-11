@@ -19313,16 +19313,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get nodeRuntimePhaseDone => '完成';
 
   @override
+  String get pluginsHostEnableAction => '启用';
+
+  @override
   String get pluginsHostRuntimeTitle => 'JS 插件需要 Node 运行时';
 
   @override
-  String get pluginsHostRuntimeBody => '先在工作区 - 环境里安装 Node 运行时，JS 插件才能运行。';
+  String get pluginsHostRuntimeBody => '点「安装」装好工作区 Node 运行时，JS 插件就能运行。';
 
   @override
   String get pluginsHostServerTitle => '@clab/node-host 未启用';
 
   @override
-  String get pluginsHostServerBody => '在 MCP 设置里启用 @clab/node-host，JS 插件才能运行。';
+  String get pluginsHostServerBody =>
+      '启用 @clab/node-host，JS 插件才能运行；它负责启动工作区的 Node 运行时。';
 
   @override
   String get sideDrawerCopySucceeded => '已创建会话副本';

@@ -522,7 +522,7 @@ DSH 插件本体是 cordis 包（JS），Android 上没有 Node 就永远跑不�
 
 - tools/list 不按助手过滤：工具是进程级注册的；`_buildMcpToolDefinitions` 会在下发前按助手过滤应用内插件工具与 node-host 插件工具（见 §1.20）。
 - 宿主贡献的 slot 文案不支持 `=` 开头的 Lua 表达式（那是应用内插件的能力）。
-- 宿主没安装或 `@clab/node-host` 停用时整条链路静默为空，界面上没有提示。
+- 宿主没安装或 `@clab/node-host` 停用时整条链路静默为空：现在由状态卡提示，并可直接在卡上启用或安装（§1.17.1 / §1.21）。
 - 每个挂载点的一次构建最多触发一次 MCP 往返；同一会话内不会主动刷新插槽内容。
 
 #### 1.16.6 脚手架模板（94c903da4）
@@ -540,6 +540,7 @@ DSH 插件本体是 cordis 包（JS），Android 上没有 Node 就永远跑不�
 - 新文件 `lib/features/plugins/widgets/plugin_host_status_card.dart`：当**有启用的 JS 包**（`PluginRecord.runsInNodeHost` 为真）时，按顺序判定两种失败并各给一条横幅，两者都正常则渲染 `SizedBox.shrink()`。
   - `@clab/node-host` 未启用（`McpProvider.getById(PluginHostBridge.defaultServerId)?.enabled != true`）→ 「@clab/node-host 未启用」。
   - 运行时未就绪（`NodeRuntimeService().status()` 的 `ready` 为假，异常也按未就绪处理）→ 「JS 插件需要 Node 运行时」，并提示去工作区 - 环境安装。
+  - 卡里带一个动作按钮：未启用时「启用」= `McpProvider.setServersEnabled({defaultServerId}, true)`；缺运行时「安装」= 共享的安装流程（§1.21）。
 - 探测按 `'<jsCount>|<serverOn>'` 签名去重，签名不变不重复读文件系统；探测返回时签名已变则丢弃结果并重新排队。
 - `PluginRecord.runsInNodeHost` 判定：`files` 里任一 `.js/.mjs/.cjs`，或 manifest `entry` 以这三种结尾（`lib/core/models/plugin.dart`，随 `_isJavaScriptPath` 私有静态方法）。
 - 挂载点：`PluginsPage` 的 body 改成 `Column[PluginHostStatusCard, Expanded(PluginListView)]`；`DesktopPluginsPane` 在标题行与列表之间插同一张卡。
@@ -672,6 +673,25 @@ DSH 插件本体是 cordis 包（JS），Android 上没有 Node 就永远跑不�
   `prompt_contributions` 落地」与「宿主不可达时清空」两条）。
 - 宿主冒烟（node v22，D:/dev/tmp/hostsmoke/smoke3.mjs）：`prompt_contributions` 与
   `host_status` 都回 `tool_owners={"notes_write":"smoke"}`，宿主自己的三个工具不在表里。
+
+### 1.21 宿主状态卡给出一键启用 / 安装（m07075「那继续」）
+
+#### 1.21.1 缺口
+
+§1.17 的状态卡只说「去工作区 - 环境」「去 MCP 设置」，用户得自己找两个地方；这是目前唯一会让 JS 插件「看着装了却不动」的卡点。
+
+#### 1.21.2 做法
+
+- 抽出共享安装流程 `lib/features/workspace/widgets/environment/node_runtime_install_flow.dart`：`installNodeRuntimeWithProgress(BuildContext, {required NodeRuntimeService service, bool force})` 负责开进度对话框（`NodeInstallProgressDialog`，phase 文案与 `node-runtime-phase` key 原样搬过去）、调用 `service.install`、失败按 `nodeRuntimeFailedToast` 提示、成功 toast，返回是否成功。`node_runtime_row.dart` 改成调它，删掉自己的 `_InstallProgressDialog` 与 `_phaseLabel`（−93 行）。
+- 状态卡 `PluginHostStatusCard` 增加动作按钮（key `plugin-host-action`）：serverOff → `pluginsHostEnableAction`（启用）调 `McpProvider.setServersEnabled({PluginHostBridge.defaultServerId}, true)`；runtimeMissing → `nodeRuntimeInstall`（安装）调上面的流程。按钮在 `_busy` 时禁用，动作完成后 `_requeue()` 清空 `_signature` 让构建重新探测。
+- 探测加注入口 `PluginHostStatusCard({Future<bool> Function()? runtimeReady})`：默认仍查 `NodeRuntimeService().status().ready`，测试可直接给 `() async => false`。
+- l10n：新增 `pluginsHostEnableAction`（en「Enable」/ zh「启用」），并改写 `pluginsHostRuntimeBody` / `pluginsHostServerBody` 两段文案为「点安装」「启用它」，不再指路。
+
+#### 1.21.3 验收
+
+- `dart analyze --fatal-infos lib test` → No issues found!。
+- 新增 `test/features/plugins/plugin_host_status_card_test.dart` 3 条：无 JS 包时不渲染按钮；未启用时显示「@clab/node-host is turned off」且点按钮后 `getById('clab_node_host').enabled` 变真；启用后（注入 `runtimeReady`）显示「JS plugins need the Node runtime」与「Install」。
+- 回归：`test/core/plugins` 54、`test/core/services/node` 20 全通过。
 
 ## 2. 产品能力（读懂这个仓库的前提）
 

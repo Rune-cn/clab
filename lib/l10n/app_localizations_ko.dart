@@ -19918,18 +19918,21 @@ class AppLocalizationsKo extends AppLocalizations {
   String get nodeRuntimePhaseDone => 'Done';
 
   @override
+  String get pluginsHostEnableAction => 'Enable';
+
+  @override
   String get pluginsHostRuntimeTitle => 'JS plugins need the Node runtime';
 
   @override
   String get pluginsHostRuntimeBody =>
-      'Install the workspace Node runtime under Workspace - Environment, then JS plugins can run.';
+      'Press Install to add the workspace Node runtime; JS plugins start working as soon as it is in place.';
 
   @override
   String get pluginsHostServerTitle => '@clab/node-host is turned off';
 
   @override
   String get pluginsHostServerBody =>
-      'Enable the @clab/node-host server in MCP settings so JS plugins can run.';
+      'Enable @clab/node-host so JS plugins can run; it launches the workspace Node runtime.';
 
   @override
   String get sideDrawerCopySucceeded => '대화 사본이 생성되었습니다';

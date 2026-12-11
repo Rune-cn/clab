@@ -35633,6 +35633,12 @@ abstract class AppLocalizations {
   /// **'Done'**
   String get nodeRuntimePhaseDone;
 
+  /// No description provided for @pluginsHostEnableAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable'**
+  String get pluginsHostEnableAction;
+
   /// Title of the banner shown when enabled JavaScript plugins cannot run because the workspace Node runtime is not installed.
   ///
   /// In en, this message translates to:
@@ -35642,7 +35648,7 @@ abstract class AppLocalizations {
   /// Body of the banner shown when enabled JavaScript plugins cannot run because the workspace Node runtime is not installed.
   ///
   /// In en, this message translates to:
-  /// **'Install the workspace Node runtime under Workspace - Environment, then JS plugins can run.'**
+  /// **'Press Install to add the workspace Node runtime; JS plugins start working as soon as it is in place.'**
   String get pluginsHostRuntimeBody;
 
   /// Title of the banner shown when JavaScript plugins are enabled but the node host MCP server is disabled.
@@ -35654,7 +35660,7 @@ abstract class AppLocalizations {
   /// Body of the banner shown when JavaScript plugins are enabled but the node host MCP server is disabled.
   ///
   /// In en, this message translates to:
-  /// **'Enable the @clab/node-host server in MCP settings so JS plugins can run.'**
+  /// **'Enable @clab/node-host so JS plugins can run; it launches the workspace Node runtime.'**
   String get pluginsHostServerBody;
 
   /// Success notification after Copy in the sidebar conversation menu finishes creating a separate conversation with the same messages.

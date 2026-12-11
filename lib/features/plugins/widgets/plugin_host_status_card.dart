@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'package:Kelivo/theme/app_font_weights.dart';
 import 'package:Kelivo/theme/app_semantic_colors.dart';
 
 import '../../../core/providers/mcp_provider.dart';
 import '../../../core/providers/plugin_provider.dart';
 import '../../../core/services/node/node_runtime.dart';
 import '../../../core/services/node/plugin_host_bridge.dart';
+import '../../../features/workspace/widgets/environment/node_runtime_install_flow.dart';
 import '../../../icons/lucide_adapter.dart';
 import '../../../l10n/app_localizations.dart';
 
@@ -21,7 +23,10 @@ enum _HostState { hidden, runtimeMissing, serverOff }
 /// be enabled. When either is missing this card says which one, and renders
 /// nothing once both are in place.
 class PluginHostStatusCard extends StatefulWidget {
-  const PluginHostStatusCard({super.key});
+  const PluginHostStatusCard({super.key, this.runtimeReady});
+
+  /// Overridable for tests; defaults to asking the workspace runtime.
+  final Future<bool> Function()? runtimeReady;
 
   @override
   State<PluginHostStatusCard> createState() => _PluginHostStatusCardState();
@@ -31,6 +36,7 @@ class _PluginHostStatusCardState extends State<PluginHostStatusCard> {
   _HostState _state = _HostState.hidden;
   String _signature = '';
   bool _probing = false;
+  bool _busy = false;
 
   @override
   Widget build(BuildContext context) {
@@ -63,15 +69,28 @@ class _PluginHostStatusCardState extends State<PluginHostStatusCard> {
       body: serverIssue
           ? l10n.pluginsHostServerBody
           : l10n.pluginsHostRuntimeBody,
+      actionLabel: serverIssue
+          ? l10n.pluginsHostEnableAction
+          : l10n.nodeRuntimeInstall,
+      onAction: serverIssue
+          ? () => unawaited(_enableServer())
+          : () => unawaited(_installRuntime()),
     );
   }
 
+  Future<bool> _probeReady() async {
+    final override = widget.runtimeReady;
+    if (override != null) return override();
+    final status = await NodeRuntimeService().status();
+    return status.ready;
+  }
+
   Future<void> _probeRuntime(int jsCount, bool serverOn) async {
-    NodeRuntimeStatus status;
+    bool ready;
     try {
-      status = await NodeRuntimeService().status();
+      ready = await _probeReady();
     } catch (_) {
-      status = NodeRuntimeStatus.absent;
+      ready = false;
     }
     if (!mounted) return;
     final signature = '$jsCount|$serverOn';
@@ -83,14 +102,51 @@ class _PluginHostStatusCardState extends State<PluginHostStatusCard> {
     }
     setState(() {
       _probing = false;
-      _state = status.ready ? _HostState.hidden : _HostState.runtimeMissing;
+      _state = ready ? _HostState.hidden : _HostState.runtimeMissing;
     });
+  }
+
+  /// Re-queues the probe: clearing the signature makes the next build treat
+  /// the card as stale and look at the runtime again.
+  void _requeue() {
+    setState(() {
+      _signature = '';
+      _probing = false;
+    });
+  }
+
+  Future<void> _enableServer() async {
+    if (_busy) return;
+    final mcp = context.read<McpProvider?>();
+    setState(() => _busy = true);
+    try {
+      await mcp?.setServersEnabled({PluginHostBridge.defaultServerId}, true);
+    } catch (_) {
+      // The card stays and the user can press the button again.
+    }
+    if (!mounted) return;
+    setState(() => _busy = false);
+    _requeue();
+  }
+
+  Future<void> _installRuntime() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final installed = await installNodeRuntimeWithProgress(
+      context,
+      service: NodeRuntimeService(),
+    );
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (installed) _requeue();
   }
 
   Widget _card(
     BuildContext context, {
     required String title,
     required String body,
+    required String actionLabel,
+    required VoidCallback? onAction,
   }) {
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -134,6 +190,28 @@ class _PluginHostStatusCardState extends State<PluginHostStatusCard> {
                       fontSize: 12,
                       height: 1.35,
                       color: cs.onSurface.withValues(alpha: 0.6),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: FilledButton.tonal(
+                      key: const ValueKey<String>('plugin-host-action'),
+                      onPressed: _busy ? null : onAction,
+                      style: FilledButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 6,
+                        ),
+                        minimumSize: const Size(0, 32),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        textStyle: TextStyle(
+                          fontSize: 13,
+                          fontWeight: AppFontWeights.medium,
+                        ),
+                      ),
+                      child: Text(actionLabel),
                     ),
                   ),
                 ],
