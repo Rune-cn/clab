@@ -1005,6 +1005,8 @@ JS 插件宿主接上提示词与插槽之后（82e429e06 已构建为 run 47647
 
 本轮（§1.20 插件工具跟随助手开关）再出一版：CI run 48779318812（HEAD `b4a622967`）产出 `Kelivo_android_1.3.9+92_b4a622967_arm64-v8a.apk`，50,133,824 字节，SHA256 `93435818C00C8DB7767AFB50FF30349631EAFAB3E70F78DF7230DBD576DBAC08`（2026-12-11 落盘），副本同上两处（`D:\dev\artifacts\clab-1.3.9-release-arm64-ci.apk`、`C:\Users\Administrator\Downloads\2\clab-1.3.9-release.apk`）。核对：aapt2 仍是 `package: name='app.clab' versionCode='92' versionName='1.3.9'`、`application-label:'clab'`、`native-code: 'arm64-v8a'`；apksigner 证书 SHA-256 仍 `fdb739f8…57a5`。
 
+D:\dev\tmp\ins_apk_720.cjs
+
 
 ### 7.8 开发目录搬到 D 盘（本机现状）
 
