@@ -2369,7 +2369,11 @@ class MessageBuilderService {
       );
       if (hostAppend.isNotEmpty) appends.add(hostAppend);
       if (replacement != null) {
-        _replaceSystemMessage(apiMessages, replacement);
+        _replaceSystemMessage(
+          apiMessages,
+          replacement,
+          source: ContextSource.plugin,
+        );
       }
       if (appends.isNotEmpty) {
         _appendToSystemMessage(
@@ -2432,15 +2436,32 @@ class MessageBuilderService {
 
   void _replaceSystemMessage(
     List<Map<String, dynamic>> apiMessages,
-    String content,
-  ) {
+    String content, {
+    ContextSource? source,
+  }) {
     for (final message in apiMessages) {
       if (message['role'] == 'system') {
         message['content'] = content;
+        // The previous tags described the replaced text; keep slices honest.
+        if (source != null) {
+          ContextSegmentTags.replaceWithSingle(
+            message,
+            source: source,
+            length: content.length,
+          );
+        }
         return;
       }
     }
-    apiMessages.insert(0, <String, dynamic>{'role': 'system', 'content': content});
+    final created = <String, dynamic>{'role': 'system', 'content': content};
+    if (source != null) {
+      ContextSegmentTags.replaceWithSingle(
+        created,
+        source: source,
+        length: content.length,
+      );
+    }
+    apiMessages.insert(0, created);
   }
 
   void _wrapLastUserMessage(

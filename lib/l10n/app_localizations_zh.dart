@@ -19210,6 +19210,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pluginsDetailImageUnavailable => '预览图无法显示';
 
   @override
+  String get pluginsActivatedNotEnabled => '已添加到本助手但未启用';
+
+  @override
   String get pluginsEditorIconLabel => '图标';
 
   @override
@@ -19708,6 +19711,26 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get appControlUndoHistoryFailed => '改动已撤销，聊天记录未能保存这一步的最新状态。';
+
+  @override
+  String get contextInjectionTitle => '上下文注入';
+
+  @override
+  String contextInjectionSummary(int count, int tokens) {
+    return '$count 段 · $tokens tokens';
+  }
+
+  @override
+  String get contextInjectionExpand => '展开注入内容';
+
+  @override
+  String get contextInjectionCollapse => '收起注入内容';
+
+  @override
+  String get contextLogSourceSkills => '技能';
+
+  @override
+  String get contextLogSourceWorkspace => '工作区';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).

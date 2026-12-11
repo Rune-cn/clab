@@ -7200,7 +7200,8 @@
   "pluginsDetailReadmeFallback": "没有声明本地语言的详细说明，显示的是插件包里的 README。",
   "pluginsDetailMetadataDiagnostic": "元数据诊断",
   "pluginsDetailImageUnavailable": "预览图无法显示",
-  "pluginsEditorIconLabel": "图标",
+    "pluginsActivatedNotEnabled": "已添加到本助手但未启用",
+"pluginsEditorIconLabel": "图标",
   "pluginsEditorIconHint": "插件包内的相对路径，例如 icon.svg",
   "pluginsEditorDetailLabel": "详细说明",
   "pluginsEditorDetailHint": "插件包内单图文档的相对路径，例如 docs/DETAIL.md",
@@ -7415,5 +7416,22 @@
   "appControlFailed": "没有执行",
   "appControlKeyState": "{state, select, set{已设置} other{未设置}}",
   "appControlEditConflict": "编辑期间设置已变更，请重新打开查看最新内容。",
-  "appControlUndoHistoryFailed": "改动已撤销，聊天记录未能保存这一步的最新状态。"
+  "appControlUndoHistoryFailed": "改动已撤销，聊天记录未能保存这一步的最新状态。",
+  "contextInjectionTitle": "上下文注入",
+  "contextInjectionSummary": "{count} 段 · {tokens} tokens",
+  "@contextInjectionSummary": {
+    "description": "助手回复上方注入内容的折叠摘要。",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "tokens": {
+        "type": "int"
+      }
+    }
+  },
+  "contextInjectionExpand": "展开注入内容",
+  "contextInjectionCollapse": "收起注入内容",
+  "contextLogSourceSkills": "技能",
+  "contextLogSourceWorkspace": "工作区"
 }

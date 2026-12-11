@@ -127,6 +127,7 @@ import '../../../shared/markdown/link_actions.dart';
 import 'chat_surface.dart';
 import 'chat_creation_images.dart';
 import 'collapsible_user_text.dart';
+import 'context_injection_row.dart';
 import 'chat_suggestion_bubbles.dart';
 import '../models/message_token_usage.dart';
 import 'message_token_footer.dart';
@@ -3695,6 +3696,12 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
               ],
             ),
             const SizedBox(height: 8),
+
+            // What the request behind this reply carried. Absent when the row
+            // was never recorded, so no empty gap is left behind.
+            if (widget.message.role == 'assistant' &&
+                widget.message.contextInjections.isNotEmpty)
+              ContextInjectionRow(injections: widget.message.contextInjections),
 
             if (mediaPreview != null) ...[
               mediaPreview,

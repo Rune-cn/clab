@@ -5,6 +5,7 @@ import '../../../core/models/compression_config.dart';
 import '../../../core/models/carried_original.dart';
 import '../../../core/services/api/native_compaction_context.dart';
 import '../../../core/services/api/providers/zhipu_layout_parsing.dart';
+import '../../../core/models/context_injection.dart';
 import '../../../core/models/context_operation.dart';
 import '../../../core/models/image_context.dart';
 import '../../../core/services/api/request_image_context.dart';
@@ -980,6 +981,16 @@ class MessageGenerationService {
     }
     messageBuilderService.stripInternalRevisionIds(apiMessages);
 
+    // The tags are final here: every injection happened above and nothing below
+    // rewrites the system message. Record what this request carried.
+    if (processingMessageId != null) {
+      await _persistContextInjections(
+        processingMessageId,
+        apiMessages,
+        conversationId: currentConversation?.id,
+      );
+    }
+
     final onToolCall = toolDefs.isNotEmpty
         ? generationController.buildToolCallHandler(
             settings,
@@ -1005,6 +1016,44 @@ class MessageGenerationService {
       contextUsageRevision: requestRevision,
       imageContext: imageContext,
     );
+  }
+
+  /// Stores the injected segments on [messageId] so the reply can show what
+  /// produced it without rebuilding the prompt. Best effort: a temporary
+  /// conversation has no repository and a vanished row is not an error.
+  Future<void> _persistContextInjections(
+    String messageId,
+    List<Map<String, dynamic>> apiMessages, {
+    String? conversationId,
+  }) async {
+    final repository = chatService.chatRepositoryOrNull;
+    if (repository == null) return;
+    Map<String, dynamic>? systemMessage;
+    for (final message in apiMessages) {
+      if (message['role'] == 'system') {
+        systemMessage = message;
+        break;
+      }
+    }
+    if (systemMessage == null) return;
+    final rows = contextInjectionsFromSegments(
+      segmentsFromTaggedMessage(systemMessage),
+    );
+    if (rows.isEmpty) return;
+    try {
+      await repository.updateMessageExtras(
+        messageId,
+        (current) => {
+          ...current,
+          contextInjectionsExtraKey: encodeContextInjections(rows),
+        },
+      );
+      if (conversationId != null) {
+        chatService.hydrateContextInjections(conversationId, messageId, rows);
+      }
+    } catch (error) {
+      debugPrint('Context injection extras failed: $error');
+    }
   }
 
   UiContextSubmission? _uiContext(ChatInputData input) {

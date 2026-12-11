@@ -7,9 +7,14 @@ import '../services/plugin_store.dart';
 
 class PluginProvider with ChangeNotifier {
   PluginProvider({required BusinessPreferences preferences})
-    : _store = PluginStore(preferences);
+    : _store = PluginStore(preferences),
+      _preferences = preferences;
 
   final PluginStore _store;
+  final BusinessPreferences _preferences;
+
+  /// Set once the legacy activation repair below has run.
+  static const String _activationRepairKey = 'plugins_activation_repair_v1';
   List<PluginRecord> _items = const <PluginRecord>[];
   Map<String, List<String>> _activeIdsByAssistant =
       const <String, List<String>>{};
@@ -57,10 +62,42 @@ class PluginProvider with ChangeNotifier {
   Future<void> _initialize() async {
     try {
       await loadAll();
+      try {
+        await _healActivatedRecords();
+      } catch (e) {
+        debugPrint('Failed to repair plugin activation: $e');
+      }
       _initialized = true;
     } finally {
       _initializationFuture = null;
     }
+  }
+
+  /// Older builds let the per-assistant switch add an id to the active list
+  /// without clearing the record-level gate, so [activesFor] kept returning
+  /// nothing. Enable every record that is already activated somewhere, once:
+  /// repairing on every start would undo a later global disable.
+  Future<void> _healActivatedRecords() async {
+    await _preferences.load();
+    if (_preferences.getString(_activationRepairKey) == '1') return;
+    final activated = <String>{
+      for (final ids in _activeIdsByAssistant.values) ...ids,
+    };
+    final stale = _items.any(
+      (item) => !item.enabled && activated.contains(item.manifest.id),
+    );
+    if (stale) {
+      final healed = <PluginRecord>[
+        for (final item in _items)
+          !item.enabled && activated.contains(item.manifest.id)
+              ? item.copyWith(enabled: true)
+              : item,
+      ];
+      _items = healed;
+      notifyListeners();
+      await _store.save(healed);
+    }
+    await _preferences.setString(_activationRepairKey, '1');
   }
 
   Future<void> loadAll() async {
@@ -155,13 +192,39 @@ class PluginProvider with ChangeNotifier {
     await _store.setActiveIds(ids, assistantId: assistantId);
   }
 
-  Future<void> toggleActive(String id, {String? assistantId}) async {
-    final set = activeIdsFor(assistantId).toSet();
-    if (set.contains(id)) {
-      set.remove(id);
-    } else {
-      set.add(id);
-    }
-    await setActiveIds(set.toList(growable: false), assistantId: assistantId);
+  /// Whether [id] runs for [assistantId]: the record gate and the
+  /// per-assistant activation both have to be open.
+  bool isEffective(String id, {String? assistantId}) {
+    final item = byId(id);
+    return item != null &&
+        item.enabled &&
+        isActive(id, assistantId: assistantId);
   }
+
+  /// Turns a plugin on or off for one assistant. Switching it on also clears
+  /// the record-level gate, because [activesFor] requires both and this switch
+  /// is the only control most users touch.
+  Future<void> setActiveForAssistant(
+    String id,
+    bool active, {
+    String? assistantId,
+  }) async {
+    final item = byId(id);
+    if (item == null) return;
+    if (active && !item.enabled) {
+      await save(item.copyWith(enabled: true));
+    }
+    final ids = activeIdsFor(assistantId).toSet();
+    final changed = active ? ids.add(id) : ids.remove(id);
+    if (changed) {
+      await setActiveIds(ids.toList(growable: false), assistantId: assistantId);
+    }
+  }
+
+  Future<void> toggleActive(String id, {String? assistantId}) =>
+      setActiveForAssistant(
+        id,
+        !isActive(id, assistantId: assistantId),
+        assistantId: assistantId,
+      );
 }

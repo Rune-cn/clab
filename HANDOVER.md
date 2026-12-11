@@ -593,6 +593,40 @@ DSH 插件本体是 cordis 包（JS），Android 上没有 Node 就永远跑不�
 - `test/core/services/mcp` 整批 218 条通过 1 跳过；`test/core/services/node` 18 条通过。
 - `test/core/providers/mcp_provider_stdio_test.dart` 有 2 条失败（`following routes use the selected chat …`），`git stash` 掉本次改动后同样失败，属既有的联网依赖，与本次无关。
 
+### 1.19 插件开关真的生效 + 「这一轮注入了什么」提示（2026-12-11）
+
+用户反馈两条：插件时常不起作用；要和 DSH 一样能看到注入内容。两件事共用一次改动窗口，但根因独立。
+
+#### 1.19.1 按助手开关开了却不运行的根因
+
+- 生效判定是两把锁：记录级 `PluginRecord.enabled`（全局开关、安装时的默认值）与 assistant 级 active 列表。`PluginProvider.activesFor` 两者都要求，而聊天「工具」面板的开关只写 active 列表，列表页开关只写 `enabled`，于是「在聊天里打开」的插件永远不运行。
+- 旧数据里已经存在这种半开状态（active 但 disabled），不能靠用户自己去列表页再点一次。
+- 修法：`PluginProvider` 新增 `isEffective(id, {assistantId})`（两把锁都开）与 `setActiveForAssistant(id, active, {assistantId})`——打开时若记录级关闭先 `save(copyWith(enabled: true))` 再写 active 列表，关闭只移出 active 列表（不回头关掉全局开关，否则会影响别的助手）。`toggleActive` 委托给它。
+- 一次性自愈：`_initialize()` 在 `loadAll()` 之后调 `_healActivatedRecords()`，扫 `_activeIdsByAssistant` 汇总已激活 id，把 `!enabled && activated` 的记录置为 enabled；跑过就把 `plugins_activation_repair_v1` 写到 BusinessPreferences，避免下次启动撤销用户后来的全局关闭。放在 `initialize` 而不是 `loadAll`，因为 `test/core/plugins/plugin_slots_test.dart` 只调 `loadAll` 并断言「active 但 disabled 不生效」。
+- UI：列表页开关 `active: active && item.enabled`，激活但未启用时在描述下加一行 `TriangleAlert` + `pluginsActivatedNotEnabled`（新增 l10n key：「已添加到本助手但未启用」/「Added to this assistant but not enabled」）；聊天面板开关改用 `isEffective` + `setActiveForAssistant`（原实现全局禁用时把开关置 null，等于灰掉无法打开）。
+
+#### 1.19.2 注入提示：采集、落库、实时投影、展示
+
+- 采集：`message_generation_service.dart:986` 在 `stripInternalRevisionIds(apiMessages)` 之后、返回 `PreparedGeneration` 之前（此时段标签已终态，后续没有代码再改 system 消息）调 `_persistContextInjections`，取 role=='system' 那条的 `segmentsFromTaggedMessage` → `contextInjectionsFromSegments`。
+- 过滤：跳过 `ContextSource.systemPrompt`（永远存在的基座，进提示等于每条回复都多一行却不解释任何东西）与纯空白段。插件注入的 Lua appends 与 JS `prompt.append` 已被 `injectPlugins` 合成单个 `ContextSource.plugin` 段，计一行。
+- 落库：`ChatDatabaseRepository.updateMessageExtras(messageId, update)`（照 `updateConversationExtras`：transaction + `_decodeExtrasJson` + jsonEncode 比较 + `MessageRowsCompanion`）。复用 MessageRows 已有的 `extrasJson` 列，不改 schema、不跑 build_runner。消息被删时返回 false，不抛错。
+- 形状：`extrasJson['contextInjections'] = {"version":1,"rows":[{"source","label","tokens","text"}]}`；单行 ≤4000 UTF-16 码元（用 `utf16SafeHeadEnd` 避免撕裂代理对，尾部补 `…`），总量 >64 KiB 时从尾部整行丢弃并给最后保留行补 `…`。解码对缺失/畸形/空 text 返回空列表。
+- 读回：`ChatMessage.contextInjections` 是 transient 字段（非 HiveField），`_messageFromRow` 尾部 `..hydrateContextInjections(decodeContextInjections(extras[contextInjectionsExtraKey]))`；`copyWith(id:)` 换身份时清空，同 id 时保留。
+- 实时投影：`ChatService.hydrateContextInjections(conversationId, messageId, rows)` 找 `_messagesCache` 里的同一条消息就地 hydrate 再 `notifyListeners()`，所以回复一落地这行就出现，不用重开会话。只写库不投影的话，行只会在下次读取消息时出现。
+- 展示：`lib/features/chat/widgets/context_injection_row.dart`，插在 `chat_message_widget.dart:3700` 附近（`_buildAssistantMessage` 内，`SizedBox(height: 8)` 之后、mediaPreview 之前），仅 role=='assistant' 且列表非空时渲染。折叠行 = `Icons.layers_outlined` + 标题 + 来源药丸（最多 3 个 + `+N`，横向可滚）+ 「N 段 · M tokens」+ 展开箭头；展开 `AnimatedSize(180ms)`，每段一块（来源 + tokens + 限高 220 可滚动 `SelectableText`）。配色全走 `Theme.colorScheme`，浅/深色都可读。
+- 已知取舍：临时会话（`chatRepositoryOrNull == null`）不落库，这行不出现；历史消息在本次改动之前生成的不带该字段，自然不显示。
+
+#### 1.19.3 顺手修掉的段标签错位
+
+`MessageBuilderService._replaceSystemMessage` 改 system 内容却不更新 `ContextSegmentTags`，插件 `systemReplace` 之后所有切片偏移，注入提示会显示错内容。现在替换同时 `ContextSegmentTags.replaceWithSingle(message, source: ContextSource.plugin, length: content.length)`。
+
+#### 1.19.4 验收
+
+- `dart analyze --fatal-infos lib test` → `No issues found!`。
+- `test/context_injection_test.dart` 6 条、`test/core/providers/plugin_provider_activation_test.dart` 4 条通过。
+- `test/core/plugins` 54 通过；`test/core/services/mcp` 218 通过 1 跳过；`test/core/services/node` + `test/core/models/plugin_test.dart` 24 通过。
+- 测试前仍需临时绕过两条 build hook（`D:/dev/clab/hook/build.dart` 与 pub-cache 里 sodium 的 hook），跑完 `git checkout -- hook/build.dart` 并从 `D:/dev/pub-cache/sodium-hook-original.dart.bak` 恢复。
+
 ## 2. 产品能力（读懂这个仓库的前提）
 
 ### 2.1 模型与供应商

@@ -45,6 +45,7 @@ import '../backup/backup_task_progress.dart';
 import '../../database/generation_run.dart';
 import '../../models/chat_message.dart';
 import '../../models/message_version_selection.dart';
+import '../../models/context_injection.dart';
 import '../../models/context_operation.dart';
 import '../../models/context_operation_summary.dart';
 import '../../models/compress_context_options.dart';
@@ -4140,6 +4141,23 @@ class ChatService extends ChangeNotifier {
     }
     _touchMessageCache(updatedMessage.conversationId);
     return index >= 0;
+  }
+
+  /// Projects the injections recorded for [messageId] onto the cached message so
+  /// the context row appears as the reply lands, without reopening the
+  /// conversation. The row in the database stays the source of truth.
+  void hydrateContextInjections(
+    String conversationId,
+    String messageId,
+    List<ContextInjection> rows,
+  ) {
+    if (rows.isEmpty) return;
+    final messages = _messagesCache[conversationId];
+    if (messages == null) return;
+    final index = messages.indexWhere((message) => message.id == messageId);
+    if (index < 0) return;
+    messages[index].hydrateContextInjections(rows);
+    notifyListeners();
   }
 
   Future<void> updateMessage(

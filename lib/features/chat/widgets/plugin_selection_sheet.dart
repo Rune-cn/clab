@@ -102,16 +102,16 @@ class _PluginSelectionSheet extends StatelessWidget {
                                     item.manifest.version,
                                   ),
                                 ),
-                          value: provider.isActive(
+                          value: provider.isEffective(
                             item.manifest.id,
                             assistantId: assistantId,
                           ),
-                          onChanged: item.enabled
-                              ? (_) => provider.toggleActive(
-                                  item.manifest.id,
-                                  assistantId: assistantId,
-                                )
-                              : null,
+                          onChanged: (value) =>
+                              provider.setActiveForAssistant(
+                                item.manifest.id,
+                                value,
+                                assistantId: assistantId,
+                              ),
                         ),
                   ],
                 ),

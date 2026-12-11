@@ -1,5 +1,6 @@
 import 'package:Kelivo/utils/utf16_safe_cut.dart';
 import '../models/carried_original.dart';
+import '../models/context_injection.dart';
 import '../models/attachment_retention.dart';
 import 'compression_repository.dart';
 import 'message_favorites_repository.dart';
@@ -5184,6 +5185,34 @@ ORDER BY message_order
     });
   }
 
+  /// Reads [messageId]'s extras, applies [update], and writes the result in one
+  /// transaction. Returns whether a row was rewritten. A vanished message is not
+  /// an error: it can be deleted or cleared while a request is still building.
+  Future<bool> updateMessageExtras(
+    String messageId,
+    Map<String, dynamic> Function(Map<String, dynamic> current) update,
+  ) {
+    return _db.transaction(() async {
+      final row = await (_db.select(
+        _db.messageRows,
+      )..where((t) => t.id.equals(messageId))).getSingleOrNull();
+      if (row == null) {
+        return false;
+      }
+      final current = _decodeExtrasJson(row.extrasJson);
+      final next = update(Map<String, dynamic>.from(current));
+      if (jsonEncode(current) == jsonEncode(next)) {
+        return false;
+      }
+      final changed = await (_db.update(
+        _db.messageRows,
+      )..where((t) => t.id.equals(messageId))).write(
+        MessageRowsCompanion(extrasJson: Value(jsonEncode(next))),
+      );
+      return changed != 0;
+    });
+  }
+
   /// Null restores inheritance; an empty list explicitly disables all MCP.
   Future<void> updateConversationMcpServers(
     String conversationId,
@@ -9190,7 +9219,10 @@ FROM json_each(?2) s WHERE NOT EXISTS (
               Map<String, dynamic>.from(extras[_finishUsageExtraKey] as Map),
             )
           : null,
-    )..hydrateStorageOrder(row.messageOrder);
+    )..hydrateStorageOrder(row.messageOrder)
+     ..hydrateContextInjections(
+       decodeContextInjections(extras[contextInjectionsExtraKey]),
+     );
   }
 
   bool _messageHasAttachmentParts(ChatMessage message) {

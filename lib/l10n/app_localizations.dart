@@ -35441,6 +35441,12 @@ abstract class AppLocalizations {
   /// **'Preview image unavailable'**
   String get pluginsDetailImageUnavailable;
 
+  /// No description provided for @pluginsActivatedNotEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to this assistant but not enabled'**
+  String get pluginsActivatedNotEnabled;
+
   /// No description provided for @pluginsEditorIconLabel.
   ///
   /// In en, this message translates to:
@@ -36256,6 +36262,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The change was undone, but the chat could not save the updated step.'**
   String get appControlUndoHistoryFailed;
+
+  /// No description provided for @contextInjectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Context injection'**
+  String get contextInjectionTitle;
+
+  /// Collapsed summary of the context injected into the request behind one assistant reply.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 segment} other{{count} segments}} · {tokens, plural, =1{1 token} other{{tokens} tokens}}'**
+  String contextInjectionSummary(int count, int tokens);
+
+  /// No description provided for @contextInjectionExpand.
+  ///
+  /// In en, this message translates to:
+  /// **'Show injected context'**
+  String get contextInjectionExpand;
+
+  /// No description provided for @contextInjectionCollapse.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide injected context'**
+  String get contextInjectionCollapse;
+
+  /// No description provided for @contextLogSourceSkills.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills'**
+  String get contextLogSourceSkills;
+
+  /// No description provided for @contextLogSourceWorkspace.
+  ///
+  /// In en, this message translates to:
+  /// **'Workspace'**
+  String get contextLogSourceWorkspace;
 }
 
 class _AppLocalizationsDelegate

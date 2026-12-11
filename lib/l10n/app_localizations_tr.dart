@@ -20546,6 +20546,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get pluginsDetailImageUnavailable => 'Preview image unavailable';
 
   @override
+  String get pluginsActivatedNotEnabled =>
+      'Added to this assistant but not enabled';
+
+  @override
   String get pluginsEditorIconLabel => 'Icon';
 
   @override
@@ -21085,4 +21089,36 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get appControlUndoHistoryFailed =>
       'Değişiklik geri alındı, ancak sohbet güncellenen adımı kaydedemedi.';
+
+  @override
+  String get contextInjectionTitle => 'Context injection';
+
+  @override
+  String contextInjectionSummary(int count, int tokens) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count segments',
+      one: '1 segment',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      tokens,
+      locale: localeName,
+      other: '$tokens tokens',
+      one: '1 token',
+    );
+    return '$_temp0 · $_temp1';
+  }
+
+  @override
+  String get contextInjectionExpand => 'Show injected context';
+
+  @override
+  String get contextInjectionCollapse => 'Hide injected context';
+
+  @override
+  String get contextLogSourceSkills => 'Skills';
+
+  @override
+  String get contextLogSourceWorkspace => 'Workspace';
 }

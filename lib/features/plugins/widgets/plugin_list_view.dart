@@ -56,14 +56,17 @@ class PluginListView extends StatelessWidget {
       separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
         final item = items[index];
+        final active = provider.isActive(
+          item.manifest.id,
+          assistantId: assistantId,
+        );
         return _PluginCard(
           record: item,
-          active: provider.isActive(
+          active: active && item.enabled,
+          inactiveForAssistant: active && !item.enabled,
+          onToggle: (value) => provider.setActiveForAssistant(
             item.manifest.id,
-            assistantId: assistantId,
-          ),
-          onToggle: (value) => provider.toggleActive(
-            item.manifest.id,
+            value,
             assistantId: assistantId,
           ),
         );
@@ -76,11 +79,15 @@ class _PluginCard extends StatelessWidget {
   const _PluginCard({
     required this.record,
     required this.active,
+    required this.inactiveForAssistant,
     required this.onToggle,
   });
 
   final PluginRecord record;
   final bool active;
+
+  /// Activated for this assistant while the record gate is still closed.
+  final bool inactiveForAssistant;
   final ValueChanged<bool> onToggle;
 
   @override
@@ -166,6 +173,21 @@ class _PluginCard extends StatelessWidget {
                           fontSize: 12,
                           color: cs.onSurface.withValues(alpha: 0.6),
                         ),
+                      ),
+                    ],
+                    if (inactiveForAssistant) ...[
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Icon(Lucide.TriangleAlert, size: 12, color: cs.error),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              l10n.pluginsActivatedNotEnabled,
+                              style: TextStyle(fontSize: 11, color: cs.error),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ],

@@ -26316,7 +26316,8 @@
   "pluginsDetailReadmeFallback": "No localized detail document is declared, so the package README is shown.",
   "pluginsDetailMetadataDiagnostic": "Metadata diagnostic",
   "pluginsDetailImageUnavailable": "Preview image unavailable",
-  "pluginsEditorIconLabel": "Icon",
+    "pluginsActivatedNotEnabled": "Added to this assistant but not enabled",
+"pluginsEditorIconLabel": "Icon",
   "pluginsEditorIconHint": "Package-relative path to the exported artwork, for example icon.svg",
   "pluginsEditorDetailLabel": "Detail document",
   "pluginsEditorDetailHint": "Package-relative path to the single-image document, for example docs/DETAIL.md",
@@ -26907,5 +26908,22 @@
   "appControlUndoHistoryFailed": "The change was undone, but the chat could not save the updated step.",
   "@appControlUndoHistoryFailed": {
     "description": "Snackbar when app settings were successfully reverted but recording that undo in the conversation failed."
-  }
+  },
+  "contextInjectionTitle": "Context injection",
+  "contextInjectionSummary": "{count, plural, =1{1 segment} other{{count} segments}} · {tokens, plural, =1{1 token} other{{tokens} tokens}}",
+  "@contextInjectionSummary": {
+    "description": "Collapsed summary of the context injected into the request behind one assistant reply.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "tokens": {
+        "type": "int"
+      }
+    }
+  },
+  "contextInjectionExpand": "Show injected context",
+  "contextInjectionCollapse": "Hide injected context",
+  "contextLogSourceSkills": "Skills",
+  "contextLogSourceWorkspace": "Workspace"
 }

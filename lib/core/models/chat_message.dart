@@ -2,6 +2,7 @@ import 'package:hive/hive.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../utils/utf16_safe_cut.dart';
+import 'context_injection.dart';
 import 'message_part.dart';
 import 'message_part_snapshot.dart';
 import 'token_usage.dart';
@@ -73,6 +74,19 @@ class ChatMessage extends HiveObject {
     _providerArtifactSnapshot = artifacts == null
         ? null
         : Map<String, String>.unmodifiable(artifacts);
+  }
+
+  // Injected context recorded when the request was built, decoded from
+  // message_rows.extras_json['contextInjections']. Rendering metadata only:
+  // the row stays the source of truth, this is its projection.
+  List<ContextInjection>? _contextInjections;
+  List<ContextInjection> get contextInjections =>
+      _contextInjections ?? const <ContextInjection>[];
+
+  void hydrateContextInjections(List<ContextInjection>? injections) {
+    _contextInjections = injections == null || injections.isEmpty
+        ? null
+        : List<ContextInjection>.unmodifiable(injections);
   }
 
   /// Derived text body: concatenation of every [TextPart] in [parts] order.
@@ -414,6 +428,9 @@ class ChatMessage extends HiveObject {
           : null
       .._providerArtifactSnapshot = (id == null || id == this.id)
           ? _providerArtifactSnapshot
+          : null
+      .._contextInjections = (id == null || id == this.id)
+          ? _contextInjections
           : null;
   }
 
