@@ -520,7 +520,7 @@ DSH 插件本体是 cordis 包（JS），Android 上没有 Node 就永远跑不�
 
 #### 1.16.5 已知限制
 
-- tools/list 不按助手过滤：工具是进程级注册的，切助手只影响提示词与插槽。
+- tools/list 不按助手过滤：工具是进程级注册的；应用侧插件工具已在 `_buildMcpToolDefinitions` 按 `PluginToolsServerEngine.isToolAllowed` 过滤（见 §1.20），只有 @clab/node-host 注册的工具仍是进程级。
 - 宿主贡献的 slot 文案不支持 `=` 开头的 Lua 表达式（那是应用内插件的能力）。
 - 宿主没安装或 `@clab/node-host` 停用时整条链路静默为空，界面上没有提示。
 - 每个挂载点的一次构建最多触发一次 MCP 往返；同一会话内不会主动刷新插槽内容。
@@ -626,6 +626,40 @@ DSH 插件本体是 cordis 包（JS），Android 上没有 Node 就永远跑不�
 - `test/context_injection_test.dart` 6 条、`test/core/providers/plugin_provider_activation_test.dart` 4 条通过。
 - `test/core/plugins` 54 通过；`test/core/services/mcp` 218 通过 1 跳过；`test/core/services/node` + `test/core/models/plugin_test.dart` 24 通过。
 - 测试前仍需临时绕过两条 build hook（`D:/dev/clab/hook/build.dart` 与 pub-cache 里 sodium 的 hook），跑完 `git checkout -- hook/build.dart` 并从 `D:/dev/pub-cache/sodium-hook-original.dart.bak` 恢复。
+
+### 1.20 插件工具跟随助手开关（m06825「那继续」）
+
+#### 1.20.1 缺口
+
+`@clab/plugin-tools` 的 `tools/list` 只看 `PluginRecord.enabled`（进程级），
+助手级激活只影响提示词与插槽，于是模型仍能看到并调用「本助手未启用」的插件工具，
+调用也会真的执行。
+
+#### 1.20.2 做法
+
+- `PluginToolsServerEngine._catalog()` 每建一个暴露名就记一条 `toolName → pluginId`
+  （静态 `_ownerByTool`，每次重建覆盖），对外暴露 `ownerOfTool(name)` 与
+  `isToolAllowed(name, isEffective:)`；未归属的工具（`plugin_tools_catalog`、
+  其他服务器的工具）一律保留。
+- `ToolHandlerService._buildMcpToolDefinitions` 在 `listAvailableToolsForAssistant`
+  之后按 `PluginProvider.isEffective(id, assistantId: assistant?.id)` 过滤，
+  过滤后为空直接返回空表（不发 tools 字段）。
+- `isEffective` = `record.enabled && isActive(id, assistantId)`；`isActive` 先查本
+  助手键，无该键时回落全局键（`PluginProvider.activeIdsFor`），因此没有助手级
+  记录的插件对所有助手都可见。
+
+#### 1.20.3 仍然存在的限制
+
+- `@clab/node-host` 注册的工具没有进索引（宿主自己起名），仍对所有助手可见；
+  要收口需要宿主在 `host_status` 里暴露 tool→pluginId 归属。
+- `plugin_tools_catalog` 的报告仍显示全局 `enabled`，不显示「本助手是否启用」。
+
+#### 1.20.4 验收
+
+- `dart analyze --fatal-infos lib test` → No issues found!。
+- `test/core/services/mcp/plugin_tools_server_test.dart` 16 通过（新增「归属记录」
+  与「按插件开关隐藏」两条）；`test/core/services/mcp` 220 通过 1 跳过；
+  `test/core/plugins` 54 通过。
 
 ## 2. 产品能力（读懂这个仓库的前提）
 

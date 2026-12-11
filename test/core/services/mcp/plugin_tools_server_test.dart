@@ -163,6 +163,50 @@ void main() {
     ]);
   });
 
+  test('tools/list records the plugin behind every exposed tool', () async {
+    final engine = _engine(<PluginRecord>[
+      _plugin(tools: const <PluginTool>[PluginTool(name: 'forecast')]),
+      _plugin(id: 'notes', name: 'Notes', tools: const <PluginTool>[PluginTool(name: 'save')]),
+    ]);
+
+    await _request(engine, 'tools/list');
+
+    expect(PluginToolsServerEngine.ownerOfTool('plugin_weather_forecast'), 'weather');
+    expect(PluginToolsServerEngine.ownerOfTool('plugin_notes_save'), 'notes');
+    expect(PluginToolsServerEngine.ownerOfTool(PluginToolsServerEngine.catalogToolName), isNull);
+  });
+
+  test('a tool is hidden only while its plugin is off for the assistant', () async {
+    final engine = _engine(<PluginRecord>[
+      _plugin(tools: const <PluginTool>[PluginTool(name: 'forecast')]),
+    ]);
+    await _request(engine, 'tools/list');
+
+    final on = <String>{'weather'};
+    expect(
+      PluginToolsServerEngine.isToolAllowed(
+        'plugin_weather_forecast',
+        isEffective: on.contains,
+      ),
+      isTrue,
+    );
+    expect(
+      PluginToolsServerEngine.isToolAllowed(
+        'plugin_weather_forecast',
+        isEffective: <String>{}.contains,
+      ),
+      isFalse,
+    );
+    // Nothing owns the catalogue, so it survives every gate.
+    expect(
+      PluginToolsServerEngine.isToolAllowed(
+        PluginToolsServerEngine.catalogToolName,
+        isEffective: <String>{}.contains,
+      ),
+      isTrue,
+    );
+  });
+
   test('tools/call passes the arguments as JSON and returns the plugin value', () async {
     String? seenArguments;
     String? seenHandler;

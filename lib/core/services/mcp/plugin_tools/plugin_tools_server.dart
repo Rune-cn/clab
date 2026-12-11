@@ -228,6 +228,23 @@ class PluginToolsServerEngine implements ClabInMemoryMcpEngine {
   /// Always exposed, so the server never presents an empty tool list.
   static const String catalogToolName = 'plugin_tools_catalog';
 
+  static final Map<String, String> _ownerByTool = <String, String>{};
+
+  /// Plugin id that exposed [toolName] in the most recent catalogue build.
+  static String? ownerOfTool(String toolName) => _ownerByTool[toolName];
+
+  /// Whether [toolName] may reach the model. Tools whose plugin is not
+  /// switched on for the current assistant are dropped; a tool no plugin owns
+  /// (the catalogue, another server's tools) is always kept.
+  static bool isToolAllowed(
+    String toolName, {
+    required bool Function(String pluginId) isEffective,
+  }) {
+    final owner = _ownerByTool[toolName];
+    if (owner == null) return true;
+    return isEffective(owner);
+  }
+
   static const String _catalogDescription =
       'List every installed plugin with its runtime, enabled state and the '
       'tools this server exposes for it. Use this when a plugin tool is '
@@ -427,6 +444,7 @@ class PluginToolsServerEngine implements ClabInMemoryMcpEngine {
     }
     final used = <String>{};
     final tools = <_ExposedTool>[];
+    final owners = <String, String>{};
     for (final plugin in plugins) {
       if (!plugin.enabled) continue;
       // Tools of JavaScript plugins are registered by @clab/node-host itself.
@@ -434,15 +452,14 @@ class PluginToolsServerEngine implements ClabInMemoryMcpEngine {
       final manifest = plugin.manifest;
       if (manifest.tools.isEmpty) continue;
       for (final tool in manifest.tools) {
-        tools.add(
-          _ExposedTool(
-            plugin: plugin,
-            tool: tool,
-            name: _uniqueName(_exposedName(manifest.id, tool.name), used),
-          ),
-        );
+        final name = _uniqueName(_exposedName(manifest.id, tool.name), used);
+        owners[name] = manifest.id;
+        tools.add(_ExposedTool(plugin: plugin, tool: tool, name: name));
       }
     }
+    _ownerByTool
+      ..clear()
+      ..addAll(owners);
     return tools;
   }
 

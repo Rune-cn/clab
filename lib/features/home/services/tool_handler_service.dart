@@ -17,6 +17,7 @@ import '../../../core/providers/assistant_provider.dart';
 import '../../../core/providers/environment_provider.dart';
 import '../../../core/providers/mcp_provider.dart';
 import '../../../core/providers/memory_provider.dart';
+import '../../../core/providers/plugin_provider.dart';
 import '../../../core/providers/memory_provider_v2.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/providers/tts_provider.dart';
@@ -30,6 +31,7 @@ import '../../../core/services/media/media_models.dart';
 import '../../../core/services/chat/chat_service.dart';
 import '../../../core/services/browser/browser_tools_service.dart';
 import '../../../core/services/mcp/mcp_tool_service.dart';
+import '../../../core/services/mcp/plugin_tools/plugin_tools_server.dart';
 import '../../../core/services/memory/memory_pipeline.dart';
 import '../../../core/services/memory/memory_tools.dart';
 import '../../../core/services/search/search_tool_service.dart';
@@ -320,6 +322,14 @@ class ToolHandlerService {
     }
   }
 
+  PluginProvider? _pluginProvider() {
+    try {
+      return contextProvider.read<PluginProvider>();
+    } catch (_) {
+      return null;
+    }
+  }
+
   List<Map<String, dynamic>> buildToolDefinitions(
     SettingsProvider settings,
     Assistant? assistant,
@@ -470,7 +480,22 @@ class ToolHandlerService {
       reservedNames: BuiltInToolNames.all,
     );
 
-    if (tools.isEmpty) return [];
+    // Plugin tools follow the switch: a tool whose plugin is off for this
+    // assistant must not reach the model, even though the server lists it.
+    final pluginProvider = _pluginProvider();
+    final exposed = pluginProvider == null
+        ? tools
+        : tools
+              .where(
+                (t) => PluginToolsServerEngine.isToolAllowed(
+                  t.name,
+                  isEffective: (id) =>
+                      pluginProvider.isEffective(id, assistantId: assistant?.id),
+                ),
+              )
+              .toList(growable: false);
+
+    if (exposed.isEmpty) return [];
 
     final providerCfg = settings.getProviderConfig(providerKey);
     final providerKind = ProviderConfig.classify(
@@ -488,7 +513,7 @@ class ToolHandlerService {
         ? catalog.family
         : null;
 
-    return tools.map((t) {
+    return exposed.map((t) {
       Map<String, dynamic> baseSchema;
       if (t.schema != null && t.schema!.isNotEmpty) {
         baseSchema = Map<String, dynamic>.from(t.schema!);
