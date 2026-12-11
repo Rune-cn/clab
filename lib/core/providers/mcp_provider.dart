@@ -453,6 +453,13 @@ class McpProvider extends ChangeNotifier {
   bool get supportsStdioWorkspaceBinding =>
       !kIsWeb && !_isDesktopPlatform() && workspaces != null;
 
+  void _onPluginChanges() {
+    if (_disposed) return;
+    // In-memory refresh only: reconnecting @clab/node-host here would kill a
+    // tool call that is already running.
+    unawaited(refreshTools('clab_plugin_tools'));
+  }
+
   void _onWorkspacesChanged() {
     if (_disposed || !supportsStdioWorkspaceBinding) return;
     for (final entry in _workspacePool.entries.values.toList()) {
@@ -514,6 +521,10 @@ class McpProvider extends ChangeNotifier {
     _notify();
   }
 
+  /// Notified when the plugin store changes. The plugin tool list is derived
+  /// from that store, so it must not stay stale after a plugin is enabled.
+  final Listenable? pluginChanges;
+
   McpProvider({
     required this.preferences,
     DateTime Function()? now,
@@ -522,6 +533,7 @@ class McpProvider extends ChangeNotifier {
     this.workspaceRuntime,
     this.environment,
     this.workspaces,
+    this.pluginChanges,
   }) : _now = now ?? DateTime.now,
        _oauthService = oauthService ?? McpOAuthService(),
        _ownsOAuthService = oauthService == null {
@@ -529,6 +541,7 @@ class McpProvider extends ChangeNotifier {
     workspaceRuntime?.addListener(_onEnvironmentChanged);
     environment?.addListener(_onEnvironmentChanged);
     workspaces?.addListener(_onWorkspacesChanged);
+    pluginChanges?.addListener(_onPluginChanges);
     loaded = _serializeServerMutation(_load);
     unawaited(loaded);
   }
@@ -2082,11 +2095,22 @@ class McpProvider extends ChangeNotifier {
             server.workingDirectory ??
             (workspaceId == null ? '/root' : '/workspace');
         if (_normalizeBuiltinId(server.id) == _nodeHostServerId) {
-          // The host reads plugins.json from the rootfs, so refresh it from the
-          // plugin store before the process starts.
+          // The host reads host.mjs and plugins.json from the rootfs, so
+          // refresh both before the process starts.
+          final nodeRuntime = NodeRuntimeService();
+          final nodeStatus = await nodeRuntime.status();
+          if (!nodeStatus.ready) {
+            throw StateError(
+              'The Node runtime is not installed. Open Settings → Environment '
+              '→ Node runtime, install it, then reconnect @clab/node-host.',
+            );
+          }
           try {
+            // Rewrites host.mjs when the asset changed, so an app upgrade does
+            // not leave the process running the previous host.
+            await nodeRuntime.ensureHostInstalled();
             final pluginStore = PluginStore(preferences);
-            await NodeRuntimeService().syncPlugins(
+            await nodeRuntime.syncPlugins(
               await pluginStore.getAll(),
               activeByAssistant: await pluginStore.getActiveIdsByAssistant(),
             );
@@ -3698,6 +3722,7 @@ class McpProvider extends ChangeNotifier {
     workspaceRuntime?.removeListener(_onEnvironmentChanged);
     environment?.removeListener(_onEnvironmentChanged);
     workspaces?.removeListener(_onWorkspacesChanged);
+    pluginChanges?.removeListener(_onPluginChanges);
     for (final entry in _workspacePool.entries.values.toList()) {
       unawaited(_workspacePool.close(entry));
     }

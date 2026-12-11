@@ -10,11 +10,13 @@ PluginRecord _plugin({
   bool enabled = true,
   List<PluginTool> tools = const <PluginTool>[],
   String script = '',
+  Map<String, String> files = const <String, String>{},
 }) {
   return PluginRecord(
     manifest: PluginManifest(id: id, name: name, tools: tools),
     script: script,
     enabled: enabled,
+    files: files,
   );
 }
 
@@ -77,11 +79,73 @@ void main() {
 
     final tools = _tools(await _request(engine, 'tools/list'));
 
-    expect(tools.map((tool) => tool['name']), <String>['plugin_weather_forecast']);
-    expect(tools.single['description'], 'Read the forecast');
-    final schema = (tools.single['inputSchema'] as Map).cast<String, dynamic>();
+    expect(tools.map((tool) => tool['name']), <String>[
+      PluginToolsServerEngine.catalogToolName,
+      'plugin_weather_forecast',
+    ]);
+    final exposed = tools.last;
+    expect(exposed['description'], 'Read the forecast');
+    final schema = (exposed['inputSchema'] as Map).cast<String, dynamic>();
     expect(schema['type'], 'object');
     expect(schema['properties'], isEmpty);
+  });
+
+  test('tools/list always offers the catalog tool', () async {
+    final tools = _tools(await _request(_engine(const <PluginRecord>[]), 'tools/list'));
+
+    expect(tools, hasLength(1));
+    expect(tools.single['name'], PluginToolsServerEngine.catalogToolName);
+    expect(tools.single['inputSchema'], isA<Map>());
+  });
+
+  test('tools/list leaves node-host plugins to @clab/node-host', () async {
+    final engine = _engine(<PluginRecord>[
+      _plugin(
+        id: 'js',
+        name: 'Js',
+        tools: const <PluginTool>[PluginTool(name: 'search')],
+        files: const <String, String>{'index.mjs': 'export {}'},
+      ),
+    ]);
+
+    final names = _tools(await _request(engine, 'tools/list'))
+        .map((tool) => tool['name'])
+        .toList();
+
+    expect(names, <String>[PluginToolsServerEngine.catalogToolName]);
+  });
+
+  test('the catalog tool explains every plugin it lists', () async {
+    final engine = _engine(<PluginRecord>[
+      _plugin(
+        tools: const <PluginTool>[PluginTool(name: 'forecast')],
+        script: 'function on_request(ctx) end',
+      ),
+      _plugin(id: 'off', name: 'Off', enabled: false),
+      _plugin(
+        id: 'js',
+        name: 'Js',
+        tools: const <PluginTool>[PluginTool(name: 'search')],
+        files: const <String, String>{'index.mjs': 'export {}'},
+      ),
+    ]);
+
+    final response = await _request(engine, 'tools/call', <String, dynamic>{
+      'name': PluginToolsServerEngine.catalogToolName,
+      'arguments': <String, dynamic>{},
+    });
+    final report = jsonDecode(_content(response)['text'] as String) as Map;
+    final plugins = (report['plugins'] as List).cast<Map>();
+
+    expect(report['exposedTools'], 2);
+    expect(plugins.map((entry) => entry['id']), <String>['weather', 'off', 'js']);
+    expect(plugins.first['runtime'], 'lua');
+    expect(plugins.first['tools'], <String>['plugin_weather_forecast']);
+    expect(plugins.first['note'], isNull);
+    expect(plugins[1]['note'], 'the plugin is turned off');
+    expect(plugins[2]['runtime'], 'node');
+    expect(plugins[2]['declaredTools'], <String>['search']);
+    expect(plugins[2]['note'], contains('@clab/node-host'));
   });
 
   test('tools/list keeps colliding names unique', () async {
@@ -92,7 +156,11 @@ void main() {
 
     final names = _tools(await _request(engine, 'tools/list')).map((tool) => tool['name']).toList();
 
-    expect(names, <String>['plugin_a_b_run', 'plugin_a_b_run_2']);
+    expect(names, <String>[
+      PluginToolsServerEngine.catalogToolName,
+      'plugin_a_b_run',
+      'plugin_a_b_run_2',
+    ]);
   });
 
   test('tools/call passes the arguments as JSON and returns the plugin value', () async {

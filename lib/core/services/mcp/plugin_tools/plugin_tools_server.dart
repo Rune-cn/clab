@@ -225,6 +225,14 @@ class PluginToolsServerEngine implements ClabInMemoryMcpEngine {
   final PluginEvalContext Function() _buildContext;
   final LuaPluginRuntime _runtime = const LuaPluginRuntime();
 
+  /// Always exposed, so the server never presents an empty tool list.
+  static const String catalogToolName = 'plugin_tools_catalog';
+
+  static const String _catalogDescription =
+      'List every installed plugin with its runtime, enabled state and the '
+      'tools this server exposes for it. Use this when a plugin tool is '
+      'missing, or when a plugin runs inside @clab/node-host instead.';
+
   bool _closed = false;
 
   static PluginEvalContext _emptyContext() => PluginEvalContext(
@@ -283,7 +291,10 @@ class PluginToolsServerEngine implements ClabInMemoryMcpEngine {
           return _ok(
             id,
             result: {
-              'tools': [for (final tool in catalog) _toolDefinition(tool)],
+              'tools': [
+                _catalogToolDefinition(),
+                for (final tool in catalog) _toolDefinition(tool),
+              ],
             },
           );
         case mcp.McpProtocol.methodCallTool:
@@ -305,6 +316,9 @@ class PluginToolsServerEngine implements ClabInMemoryMcpEngine {
     String name,
     Map<String, dynamic> arguments,
   ) async {
+    if (name == catalogToolName) {
+      return _text(await _catalogReport());
+    }
     final catalog = await _catalog();
     _ExposedTool? exposed;
     for (final candidate in catalog) {
@@ -315,7 +329,8 @@ class PluginToolsServerEngine implements ClabInMemoryMcpEngine {
     if (exposed == null) {
       return _failureText(
         'unknown_tool',
-        'no plugin tool is exposed as "$name"',
+        'no plugin tool is exposed as "$name"; call $catalogToolName to see '
+        'what this server offers',
       );
     }
     String argumentsJson;
@@ -349,6 +364,16 @@ class PluginToolsServerEngine implements ClabInMemoryMcpEngine {
     required PluginTool tool,
     required String argumentsJson,
   }) {
+    if (plugin.runsInNodeHost) {
+      // JavaScript plugins register their tools in @clab/node-host; running the
+      // script through the Lua VM would fail with a syntax error.
+      return Future<PluginToolOutcome>.value(
+        PluginToolOutcome.failure(
+          '${plugin.manifest.id} runs inside @clab/node-host; enable that '
+          'server to call ${tool.name}',
+        ),
+      );
+    }
     final runner = runTool;
     if (runner != null) {
       return runner(plugin: plugin, tool: tool, argumentsJson: argumentsJson);
@@ -404,6 +429,8 @@ class PluginToolsServerEngine implements ClabInMemoryMcpEngine {
     final tools = <_ExposedTool>[];
     for (final plugin in plugins) {
       if (!plugin.enabled) continue;
+      // Tools of JavaScript plugins are registered by @clab/node-host itself.
+      if (plugin.runsInNodeHost) continue;
       final manifest = plugin.manifest;
       if (manifest.tools.isEmpty) continue;
       for (final tool in manifest.tools) {
@@ -443,6 +470,61 @@ class PluginToolsServerEngine implements ClabInMemoryMcpEngine {
       schema['properties'] = <String, dynamic>{};
     }
     return schema;
+  }
+
+  Map<String, dynamic> _catalogToolDefinition() => {
+    'name': catalogToolName,
+    'description': _catalogDescription,
+    'inputSchema': {'type': 'object', 'properties': <String, dynamic>{}},
+  };
+
+  Future<String> _catalogReport() async {
+    List<PluginRecord> plugins;
+    try {
+      plugins = await loadPlugins();
+    } catch (_) {
+      plugins = const <PluginRecord>[];
+    }
+    final exposed = await _catalog();
+    final exposedByPlugin = <String, List<String>>{};
+    for (final tool in exposed) {
+      exposedByPlugin
+          .putIfAbsent(tool.plugin.manifest.id, () => <String>[])
+          .add(tool.name);
+    }
+    final entries = <Map<String, dynamic>>[];
+    for (final plugin in plugins) {
+      final manifest = plugin.manifest;
+      final names = exposedByPlugin[manifest.id] ?? const <String>[];
+      final note = _catalogNote(plugin, names.length);
+      entries.add({
+        'id': manifest.id,
+        'name': manifest.name,
+        'enabled': plugin.enabled,
+        'runtime': plugin.runsInNodeHost ? 'node' : 'lua',
+        'declaredTools': [for (final tool in manifest.tools) tool.name],
+        'tools': names,
+        if (note != null) 'note': note,
+      });
+    }
+    return const JsonEncoder.withIndent('  ').convert({
+      'server': '@clab/plugin-tools',
+      'exposedTools': exposed.length + 1,
+      'plugins': entries,
+    });
+  }
+
+  String? _catalogNote(PluginRecord plugin, int exposedCount) {
+    if (!plugin.enabled) return 'the plugin is turned off';
+    if (plugin.runsInNodeHost) {
+      return 'runs inside @clab/node-host; enable that server to call its tools';
+    }
+    if (plugin.manifest.tools.isEmpty) return 'the manifest declares no tools';
+    if (plugin.script.trim().isEmpty) {
+      return 'the plugin has no script, so its tools cannot run';
+    }
+    if (exposedCount == 0) return 'the plugin tools are not exposed';
+    return null;
   }
 
   static String _exposedName(String pluginId, String toolName) {

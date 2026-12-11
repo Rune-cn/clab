@@ -1129,6 +1129,7 @@ class MyApp extends StatelessWidget {
             workspaceRuntime: ctx.read<WorkspaceRuntimeProvider>(),
             environment: ctx.read<EnvironmentProvider>(),
             workspaces: ctx.read<WorkspaceProvider>(),
+            pluginChanges: ctx.read<PluginProvider>(),
           ),
         ),
         ChangeNotifierProvider(
