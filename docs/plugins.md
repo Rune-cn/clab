@@ -235,7 +235,18 @@ subdomain of the suffix.
 
 ## 8. Activation
 
-`enabled` is the global switch on the Plugins page. The per-assistant list
+`enabled` is the global switch on the Plugins page. Switching a package on
+there also puts it in the global activation list, because a record that is
+enabled but activated nowhere would never run; a package that already runs
+for one assistant keeps that narrower scope.
+
+The two built-in runtimes ship off and switch themselves on when a package
+needs them: `@clab/plugin-tools` as soon as an enabled Lua package declares a
+tool, `@clab/node-host` as soon as an enabled JavaScript package exists *and*
+the workspace Node runtime reports ready. A server you turned off by hand is
+remembered and left alone (`mcp_builtin_auto_enable_blocked`).
+
+The per-assistant list
 decides which enabled plugins apply to one assistant; the assistant's tool
 panel opens the same list mid-conversation. Packages marked
 `disabledByDefault` (the built-in tool servers) stay off until enabled.

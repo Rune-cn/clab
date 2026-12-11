@@ -719,6 +719,28 @@ DSH 插件本体是 cordis 包（JS），Android 上没有 Node 就永远跑不�
 - 卡片是**描述符**，不是 Flutter 组件：插件不能自带布局、交互或本地化格式，只能选 `kind` / `tone` / 字形。
 - 刷新只在「会话切换 / 消息条数变化 / 末条消息 id 变化」时发生；就地编辑同一条消息、或只改设置里的非插件项，都不会立刻重取。
 - 消息底部之外的挂载点（输入框、工具面板、首页横幅）没有显式会话 id，依赖 `ChatService.currentConversationId`；拿不到时按空会话处理。
+## 1.23 让插件真的被模型用上（2026-12-11）
+
+### 1.23.1 现象与根因
+
+用户反馈「插件没有使用」，经确认卡在「模型看不到插件工具」。两条独立的门同时关着：
+
+1. `lib/core/providers/mcp_provider.dart` 的 `_missingBuiltinServers` 只让 `clab_fetch` 默认启用（注释 "Fetch is useful out of the box; the rest are opt-in."），而插件工具只能经由 `@clab/plugin-tools`（Lua 的 manifest tools）或 `@clab/node-host`（JS 插件）下发，所以装好的插件永远不会出现在模型的工具列表里。
+2. 记录级开关与激活表是两把锁：`PluginProvider.isEffective` = `enabled && isActive`，而 `setEnabled` 只翻记录、不动激活表；新装插件的激活表为空（`activeIdsFor` 在没有对应键时返回空集），于是详情页把开关拨到「启用」之后 `activesFor` 依然为空，提示词、插槽、工具三面都不生效。
+
+### 1.23.2 做法
+
+- `McpProvider.reconcilePluginServers()`（新增；`_onPluginChanges`、`loadServers` 末尾、状态卡装完运行时后各调一次）：读 `PluginStore.getAll()`，有启用的 Lua 包且 manifest 声明了 tools → 开 `clab_plugin_tools`；有启用的 JS 包且 `NodeRuntimeService().status().ready` → 开 `clab_node_host`。只开不关；用户手动关掉的记进 `mcp_builtin_auto_enable_blocked`（`setServersEnabled` 写入），自动启用跳过它们。
+- `PluginProvider.setEnabled(id, true)` 之后调 `_activateWhereverMissing(id)`：该包不在任何助手的激活表里时补进全局表；已在某个助手表里则保持原有更窄的作用域。`install()` 同样处理。
+- `lib/features/plugins/widgets/plugin_host_status_card.dart`：运行时装好后调 `reconcilePluginServers()`，node-host 不必等用户再点一次「启用」。
+- `docs/plugins.md` §8 记录这套自动启用与「开关即激活」的语义。
+
+### 1.23.3 验收
+
+- `dart analyze --fatal-infos lib test` → No issues found!
+- 新增 `test/core/providers/plugin_server_auto_enable_test.dart` 4 条（有 tools 的 Lua 包会开 plugin-tools、未启用的包不开、手动关掉的不被自动打开、JS 包在运行时缺席时不开 node-host）；`test/core/providers/plugin_provider_activation_test.dart` 增 2 条（记录级开关能真的让插件运行、已有的单助手激活不被放大）。
+- 批次：test/core/plugins 54、test/core/services/mcp 220（1 跳过）、test/core/services/node 20、test/features/plugins 6。
+
 ## 2. 产品能力（读懂这个仓库的前提）
 
 ### 2.1 模型与供应商

@@ -138,7 +138,15 @@ class _PluginHostStatusCardState extends State<PluginHostStatusCard> {
     );
     if (!mounted) return;
     setState(() => _busy = false);
-    if (installed) _requeue();
+    if (!installed) return;
+    // With the runtime in place the Node host can start on its own.
+    try {
+      await context.read<McpProvider?>()?.reconcilePluginServers();
+    } catch (_) {
+      // The card re-probes and offers the button again.
+    }
+    if (!mounted) return;
+    _requeue();
   }
 
   Widget _card(

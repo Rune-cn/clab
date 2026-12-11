@@ -463,6 +463,77 @@ class McpProvider extends ChangeNotifier {
     // In-memory refresh only: reconnecting @clab/node-host here would kill a
     // tool call that is already running.
     unawaited(refreshTools('clab_plugin_tools'));
+    unawaited(reconcilePluginServers());
+  }
+
+  /// The in-memory server that exposes the tools a Lua plugin declares.
+  static const String _pluginToolsServerId = 'clab_plugin_tools';
+
+  /// Built-in runtimes the user switched off by hand; auto-enable skips them.
+  static const String _autoEnableBlockedKey = 'mcp_builtin_auto_enable_blocked';
+
+  static bool _isAutoManagedPluginServer(String id) {
+    final normalized = _normalizeBuiltinId(id);
+    return normalized == _pluginToolsServerId || normalized == _nodeHostServerId;
+  }
+
+  Set<String> _autoEnableBlocked() {
+    try {
+      return (preferences.getStringList(_autoEnableBlockedKey) ?? const <String>[]).toSet();
+    } catch (_) {
+      return <String>{};
+    }
+  }
+
+  Future<void> _setAutoEnableBlocked(String id, bool blocked) async {
+    final current = _autoEnableBlocked();
+    final changed = blocked ? current.add(id) : current.remove(id);
+    if (!changed) return;
+    await preferences.setStringList(_autoEnableBlockedKey, current.toList());
+  }
+
+  Future<bool> _nodeRuntimeReady() async {
+    try {
+      return (await NodeRuntimeService().status()).ready;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Switches on the built-in runtimes that the enabled plugins need.
+  ///
+  /// Plugin tools only reach a model through a server: Lua plugins with
+  /// manifest tools need the in-memory plugin server, JavaScript plugins need
+  /// the Node host (which also needs the workspace runtime). Both ship off, so
+  /// without this an installed plugin would never be offered to a model.
+  /// Servers the user turned off by hand stay off.
+  Future<void> reconcilePluginServers() async {
+    if (_disposed) return;
+    final records = await PluginStore(preferences).getAll();
+    if (_disposed) return;
+    final enabled = records.where((record) => record.enabled).toList();
+    final wantsTools = enabled.any(
+      (record) => !record.runsInNodeHost && record.manifest.tools.isNotEmpty,
+    );
+    final wantsHost = enabled.any((record) => record.runsInNodeHost);
+    final wanted = <String>{
+      if (wantsTools) _pluginToolsServerId,
+      if (wantsHost && await _nodeRuntimeReady()) _nodeHostServerId,
+    };
+    if (wanted.isEmpty) return;
+    final blocked = _autoEnableBlocked();
+    final missing = <String>[];
+    for (final id in wanted) {
+      if (blocked.contains(id)) continue;
+      final server = getById(id);
+      if (server != null && !server.enabled) missing.add(id);
+    }
+    for (final id in missing) {
+      if (_disposed) return;
+      final server = getById(id);
+      if (server == null || server.enabled) continue;
+      await updateServerMetadata(server.copyWith(enabled: true));
+    }
   }
 
   void _onWorkspacesChanged() {
@@ -709,6 +780,8 @@ class McpProvider extends ChangeNotifier {
       // fire and forget
       unawaited(connect(s.id));
     }
+    // Plugins that are already installed may need a runtime turned on.
+    unawaited(reconcilePluginServers());
   }
 
   /// The built-in servers every install ships with, in menu order.
@@ -1533,6 +1606,10 @@ class McpProvider extends ChangeNotifier {
       final server = getById(id);
       if (server != null && server.enabled != enabled) {
         await updateServerMetadata(server.copyWith(enabled: enabled));
+      }
+      // Remember a hand-made choice so auto-enable does not undo it.
+      if (_isAutoManagedPluginServer(id)) {
+        await _setAutoEnableBlocked(_normalizeBuiltinId(id)!, !enabled);
       }
     }
   }

@@ -148,6 +148,7 @@ class PluginProvider with ChangeNotifier {
     );
     await _store.upsert(record);
     await loadAll();
+    if (record.enabled) await _activateWhereverMissing(record.manifest.id);
   }
 
   Future<void> delete(String id) async {
@@ -159,6 +160,20 @@ class PluginProvider with ChangeNotifier {
     final item = byId(id);
     if (item == null) return;
     await save(item.copyWith(enabled: enabled));
+    if (!enabled) return;
+    await _activateWhereverMissing(id);
+  }
+
+  /// An enabled record that sits in no activation list would never run, so
+  /// enabling it also switches it on for every assistant. A plugin that is
+  /// already activated somewhere keeps that narrower scope.
+  Future<void> _activateWhereverMissing(String id) async {
+    final listed = _activeIdsByAssistant.values.any(
+      (ids) => ids.contains(id),
+    );
+    if (listed) return;
+    final ids = activeIdsFor(null).toSet()..add(id);
+    await setActiveIds(ids.toList(growable: false));
   }
 
   Future<void> setValues(String id, Map<String, Object?> values) async {

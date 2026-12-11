@@ -84,6 +84,42 @@ void main() {
     expect(reread.byId('demo.legacy')!.enabled, isTrue);
   });
 
+  test('enabling a record that is activated nowhere makes it run', () async {
+    final harness = await createBusinessTestHarness();
+    final provider = await _open(harness);
+    await provider.save(_record(id: 'demo.switch', enabled: false));
+    expect(provider.activesFor('assistant-a'), isEmpty);
+
+    await provider.setEnabled('demo.switch', true);
+
+    expect(provider.isEffective('demo.switch'), isTrue);
+    expect(
+      provider.isEffective('demo.switch', assistantId: 'assistant-a'),
+      isTrue,
+    );
+  });
+
+  test('enabling keeps a narrower per-assistant activation', () async {
+    final harness = await createBusinessTestHarness();
+    final provider = await _open(harness);
+    await provider.save(_record(id: 'demo.narrow', enabled: false));
+    await provider.setActiveForAssistant(
+      'demo.narrow',
+      true,
+      assistantId: 'assistant-a',
+    );
+
+    await provider.setEnabled('demo.narrow', false);
+    await provider.setEnabled('demo.narrow', true);
+
+    expect(_activeIds(provider, 'assistant-a'), <String>['demo.narrow']);
+    expect(provider.activeIdsFor(null), isEmpty);
+    expect(
+      provider.isActive('demo.narrow', assistantId: 'assistant-b'),
+      isFalse,
+    );
+  });
+
   test('one assistant activation does not leak into another', () async {
     final harness = await createBusinessTestHarness();
     final provider = await _open(harness);
