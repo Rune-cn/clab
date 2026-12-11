@@ -559,6 +559,40 @@ DSH 插件本体是 cordis 包（JS），Android 上没有 Node 就永远跑不�
 
 - `dart analyze --fatal-infos lib test` → `No issues found!`。
 - `test/core/models/plugin_test.dart` 新增 1 条 `runsInNodeHost`（js 入口真、lua 入口假、`files` 里带 `.mjs` 真）→ 与 `plugin_slots_test.dart` 合计 12 条通过。
+### 1.18 内置 MCP 可用性修复：plugin-tools 空列表、JS 工具误走 Lua、node-host 启动门槛（2026-12-11）
+
+用户反馈「内置的一些 MCP 没有工具或用不了」。四个内置服务器逐个查过，问题集中在 `@clab/plugin-tools` 与 `@clab/node-host`；`@clab/fetch` 与 `@clab/plugin-dev` 的 initialize 都正确声明了 `capabilities.tools`，未改动。
+
+#### 1.18.1 `@clab/plugin-tools` 永不为空，且只列出能跑的工具
+
+- 根因一：`PluginToolsServerEngine._catalog()` 只收录 `enabled && manifest.tools.isNotEmpty` 的插件，没装/没开插件时 `tools/list` 返回空数组，界面就是「0 个工具」。
+- 根因二：JS 包的 `tools` 声明也会被列出来，但 `_run` 在没有 `runTool` 时一律走 `_runInLua`，把 JS 源码丢进 Lua VM，必然 `the plugin script failed: …`。
+- 修法：
+  - 新增恒定工具 `plugin_tools_catalog`（`PluginToolsServerEngine.catalogToolName`），返回 `{server, exposedTools, plugins:[{id,name,enabled,runtime,declaredTools,tools,note}]}`；`runtime` 区分 `lua`/`node`，`note` 说明为什么没暴露（已关闭 / 交给 node-host / 未声明工具 / 没有脚本）。
+  - `_catalog()` 跳过 `PluginRecord.runsInNodeHost` 为真的插件，它们的工具由 `@clab/node-host` 的 `ctx.tool` 提供。
+  - `_run()` 对 node-host 插件直接返回 `runs inside @clab/node-host; enable that server to call …`，不再误跑 Lua。
+  - 未知工具的错误里补一句 `call plugin_tools_catalog to see what this server offers`。
+  - serverInfo 版本 0.1.0 → 0.2.0。
+
+#### 1.18.2 插件开关后工具列表立即刷新
+
+- 根因：`PluginProvider` 与 `McpProvider` 之间没有连线，装/删/开关插件都不会重新 `tools/list`，客户端缓存停在旧集合（首次打开时甚至恒为空）。
+- 修法：`McpProvider` 新增可选 `Listenable? pluginChanges`，构造时 `addListener(_onPluginChanges)`、`dispose` 里移除；`_onPluginChanges` 只 `unawaited(refreshTools('clab_plugin_tools'))`（内存服务器，便宜且不打断调用）。`lib/main.dart` 注入 `pluginChanges: ctx.read<PluginProvider>()`。
+- 不在插件变化时重连 `@clab/node-host`：那会杀掉正在进行的工具调用；切换插件后 node-host 的工具列表仍需手动重连才更新，记入已知限制。
+
+#### 1.18.3 `@clab/node-host` 的启动门槛与脚本升级
+
+- 根因一：`_performConnect` 的移动端 stdio 分支只查工作区 runtime，不查 Node 运行时，用户看到的是 `Workspace environment is not ready` 这类泛化错误。
+- 根因二：`NodeRuntimeService.ensureHostInstalled()` 只在安装流程里调用，App 升级后 rootfs 里的 `host.mjs` 仍是旧版，0.2.0 的 prompt/slot 能力对老用户不可用。
+- 修法：连接 `clab_node_host` 前先 `NodeRuntimeService().status()`，`ready` 为假抛 `The Node runtime is not installed. Open Settings → Environment → Node runtime, install it, then reconnect @clab/node-host.`；就绪时先 `ensureHostInstalled()`（按内容比对，变了才重写）再 `syncPlugins(...)`，两步失败只 `debugPrint` 不阻断连接。
+
+#### 1.18.4 验收
+
+- `dart analyze --fatal-infos lib test` → `No issues found!`。
+- `test/core/services/mcp/plugin_tools_server_test.dart` 14 条通过（新增 3 条：空目录仍有 catalog 工具、JS 包的工具不列出、catalog 报告解释每个插件）。
+- `test/core/services/mcp` 整批 218 条通过 1 跳过；`test/core/services/node` 18 条通过。
+- `test/core/providers/mcp_provider_stdio_test.dart` 有 2 条失败（`following routes use the selected chat …`），`git stash` 掉本次改动后同样失败，属既有的联网依赖，与本次无关。
+
 ## 2. 产品能力（读懂这个仓库的前提）
 
 ### 2.1 模型与供应商
