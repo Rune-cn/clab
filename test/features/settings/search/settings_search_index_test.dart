@@ -8,6 +8,25 @@ void main() {
   final en = AppLocalizationsEn();
   final index = SettingsSearchIndex(en, platform: TargetPlatform.iOS);
 
+  test('model selector settings are searchable on mobile', () {
+    final desktop = SettingsSearchIndex(en, platform: TargetPlatform.macOS);
+    for (final query in ['模型选择器', '舒展双行', '右侧供应商滑动索引', '点按索引时展开']) {
+      expect(
+        index.search(query).first.destination,
+        SettingsSearchDestination.modelSelector,
+      );
+      expect(
+        desktop
+            .search(query)
+            .where(
+              (item) =>
+                  item.destination == SettingsSearchDestination.modelSelector,
+            ),
+        isEmpty,
+      );
+    }
+  });
+
   test('exact setting names rank first; all query words must match', () {
     expect(
       index.search(en.displaySettingsPageShowToolCardsTitle).first.id,
@@ -32,6 +51,10 @@ void main() {
       platform: TargetPlatform.iOS,
     );
     for (final candidate in [index, chinese, traditional]) {
+      expect(
+        candidate.search('上下文压缩').first.destination,
+        SettingsSearchDestination.compression,
+      );
       expect(
         candidate.search('language').map((e) => e.id),
         contains('displaySettingsPageLanguageTitle'),

@@ -1,3 +1,4 @@
+import '../features/chat/widgets/compression_settings_page.dart';
 import '../features/provider/widgets/provider_pricing_form.dart';
 import '../features/provider/widgets/request_budget_settings.dart';
 import '../features/home/widgets/model_icon.dart';
@@ -197,7 +198,8 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
       SettingsSearchDestination.autoRetry => _SettingsMenuItem.display,
       SettingsSearchDestination.assistant => _SettingsMenuItem.assistant,
       SettingsSearchDestination.providers => _SettingsMenuItem.providers,
-      SettingsSearchDestination.defaultModel => _SettingsMenuItem.defaultModel,
+      SettingsSearchDestination.defaultModel ||
+      SettingsSearchDestination.compression => _SettingsMenuItem.defaultModel,
       SettingsSearchDestination.search => _SettingsMenuItem.search,
       SettingsSearchDestination.tts => _SettingsMenuItem.tts,
       SettingsSearchDestination.mcp => _SettingsMenuItem.mcp,
@@ -231,6 +233,8 @@ class _DesktopSettingsPageState extends State<DesktopSettingsPage> {
       await showMessageStyleSettingsDialog(context);
     } else if (item.destination == SettingsSearchDestination.autoRetry) {
       await showDesktopAutoRetryDialog(context);
+    } else if (item.destination == SettingsSearchDestination.compression) {
+      await showDesktopCompressionSettings(context);
     }
   }
 

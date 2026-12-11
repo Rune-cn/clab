@@ -3952,7 +3952,7 @@
   "workspacesItemMore": "工作区操作",
   "workspaceToolDenied": "已拒绝",
   "workspaceToolTimeout": "超时",
-  "workspaceToolCancelled": "已取消",
+  "workspaceToolCancelled": "已停止",
   "workspaceToolInterrupted": "已中断",
   "workspaceToolEnvironmentNotReady": "沙箱环境未安装",
   "workspaceToolInstall": "安装",
@@ -3981,12 +3981,12 @@
   "workspaceToolTitleWriteFile": "写入文件",
   "workspaceToolTitleEditFile": "编辑文件",
   "workspaceToolTitleListDir": "列出目录",
-  "workspaceToolTitleGlob": "Glob",
-  "workspaceToolTitleGrep": "Grep",
+  "workspaceToolTitleGlob": "查找文件",
+  "workspaceToolTitleGrep": "搜索内容",
   "workspaceToolCount": "{count}",
   "workspaceToolMoreFiles": "+{count}",
-  "workspaceToolDurationMs": "{ms}ms",
-  "workspaceToolDurationSec": "{sec}s",
+  "workspaceToolDurationMs": "{ms} 毫秒",
+  "workspaceToolDurationSec": "{sec} 秒",
   "workspaceEnvTitle": "环境",
   "workspaceEnvEngineUbuntu": "Ubuntu {version} (PRoot)",
   "workspaceEnvEngineAlpine": "Alpine {version} (iSH)",
@@ -4293,7 +4293,7 @@
   "skillsSearchClear": "清除",
   "skillsSessionEmpty": "还没有已启用的技能，请先在技能库中启用",
   "workspaceToolRunning": "运行中",
-  "workspaceToolExitCode": "exit {code}",
+  "workspaceToolExitCode": "退出码 {code}",
   "@workspaceToolExitCode": {
     "placeholders": {
       "code": {
@@ -5731,7 +5731,7 @@
   "contextTaskFailed": "压缩没有完成",
   "wsDeniedSkillsReadonly": "技能目录只读。",
   "compressTaskMerging": "正在合并摘要",
-  "toolPermissionFullAccessDesc": "允许此对话直接访问本机文件、运行命令及使用已启用的联网工具，不再逐次询问。",
+  "toolPermissionFullAccessDesc": "允许此对话直接访问本机文件、运行命令、使用已启用的联网工具，并通过已开启的应用控制修改设置。",
   "compressStaleSnack": "压缩完成前聊天已经改过，这次结果没有采用。需要的话再压一次。",
   "worldBookCopyEntries": "复制到…",
   "contextEditEmpty": "摘要不能为空。如果想不再带上之前的聊天，请用「清空上下文」。",
@@ -5743,7 +5743,7 @@
   "contextOriginalMessages": "查看原始消息",
   "storageSpaceDeleteImagesConfirmMessage": "删除 {count} 张图片？相关聊天图片、工具截图及其会话副本将无法再查看或使用。正在使用的头像与背景会保留。",
   "chatInputBarQueuedAfterCompress": "压缩完成后发送",
-  "toolPermissionFullAccessDescMobile": "允许此对话在沙箱和已授权文件夹内自动执行工具，不再逐次询问。",
+  "toolPermissionFullAccessDescMobile": "允许此对话自动使用沙箱和已授权文件夹内的工具，并通过已开启的应用控制修改设置。",
   "compressTaskAdjustRetry": "调整选项后重试",
   "contextDetailLegacy": "来自旧版本的清空记录",
   "contextDetailCurrent": "当前上下文",
@@ -6063,7 +6063,7 @@
   "imageContextEmpty": "还没有图片",
   "imageContextUnavailable": "当前上下文无法读取这张图片。",
   "imageContextEntryDescription": "查看和管理本轮使用的图片",
-  "imageContextAutomaticDescription": "优先保留你上传的图片，分批收起较早的工具图片。",
+  "imageContextAutomaticDescription": "超过保留张数或图片预算时收起旧图，优先保留你上传的图片。",
   "imageContextActionsHint": "可逐张排除、固定以优先保留，或再次添加到输入框。",
   "imageContextEmptyDescription": "发送图片或让工具读取图片后，会显示在这里。",
   "imageContextUserImages": "你上传的图片",
@@ -6077,9 +6077,9 @@
   "contextOperationsTitle": "压缩与清空记录",
   "contextOperationsLoadMore": "展开更多",
   "contextOperationsDescription": "查看压缩和清空的记录，也可以撤销",
-  "contextOperationsEmpty": "还没有压缩或清空的记录。",
-  "contextOperationsStored": "聊天记录里有 {count} 条消息",
-  "contextOperationsEffective": "下次发送会带上：{summaries} 条摘要，以及 {messages} 条原文",
+  "contextOperationsEmpty": "暂无记录",
+  "contextOperationsStored": "共 {count} 条消息",
+  "contextOperationsEffective": "下次发送 · {summaries, plural, =0{} other{{summaries} 条摘要、}}{messages} 条原文",
   "contextOperationsScope": "已按当前的历史条数上限计算。系统说明、记忆、工具和还没发送的输入会另外算进上下文。点一条记录可以查看摘要、对应的原文范围，或撤销。",
   "contextOperationsLoadFailed": "无法加载这些记录，请再试一次。",
   "compressNewConversation": "压缩并新建会话",
@@ -6127,15 +6127,15 @@
   "compressionRoleplay": "角色扮演",
   "compressionOriginalPrompt": "我的原提示词",
   "compressionMore": "更多设置",
-  "compressionFocus": "这次希望重点留下的内容",
-  "compressionFocusHint": "可选：关键决定、任务进展、人物状态",
+  "compressionFocus": "压缩重点（可选）",
+  "compressionFocusHint": "例如：关键决定、待办事项",
   "compressionForConversation": "用于此会话",
   "compressionFollowGlobal": "跟随全局默认",
   "compressionSetGlobal": "设为全局默认",
   "compressionGlobalDescription": "只影响跟随全局默认的会话。已经单独改过设置的会话不受影响。",
   "compressionAutoTitle": "自动压缩",
   "compressionAutoOff": "关闭",
-  "compressionAutoNotify": "仅提醒",
+  "compressionAutoNotify": "询问",
   "compressionAutoOn": "自动",
   "compressionNearLimit": "这次对话快到模型能记住的上限了。可以继续发送，也可以先压缩一下。",
   "compressionKeepTurns": "保留最近",
@@ -6144,20 +6144,20 @@
   "compressionTrigger": "用量达到",
   "compressionTarget": "目标用量",
   "compressionWindow": "自动压缩估算窗口",
-  "compressionReference": "使用背景参考资料",
+  "compressionReference": "参考系统提示、世界书与记忆",
   "compressionReferenceHint": "摘要可参考助手的系统提示词、与这段历史匹配的世界书和当时保存的记忆。发生过的事和角色知道的事以聊天记录为准。",
-  "compressionInstructionInjections": "压缩时参考指令注入",
+  "compressionInstructionInjections": "包含指令注入",
   "compressionInstructionInjectionsHint": "将当前对话启用的指令卡作为参考资料发给摘要模型。",
-  "compressionToolReferences": "已读过的工具结果只保留引用",
+  "compressionToolReferences": "已读工具结果转为引用",
   "compressionToolReferencesHint": "只在可以使用工具时生效。最新还没读过的结果会完整保留；已经读过的只留下引用，需要时可以再查看原记录，但不能改。",
-  "compressionSummaryScan": "压缩后的摘要也用来匹配世界书关键词",
+  "compressionSummaryScan": "用摘要匹配世界书关键词",
   "compressionChatModel": "跟随当前对话模型",
-  "compressionManageTemplates": "管理模板与方案",
+  "compressionManageTemplates": "管理模板",
   "compressionLocalPreview": "预览发送内容 · 不调用模型",
   "compressionTry": "试生成摘要 · 会消耗模型用量",
   "compressionPreviewOnly": "先生成一份预览，你看过后再决定要不要用。",
   "compressionTemplateChanged": "新模板只用于之后的摘要，已经生成的摘要不会改。如果想补回细节，可以从原文重新生成。",
-  "compressionRange": "压缩 {count} 条历史 · 保留 {turns} 轮原文",
+  "compressionRange": "压缩 {count} 条消息{turns, plural, =0{} other{，保留最近 {turns} 轮}}",
   "compressionCalls": "向模型请求了 {count} 次",
   "compressionActualUsage": "摘要模型实际用量",
   "compressionUsageValues": "输入 {input} · 输出 {output} tokens",
@@ -6302,7 +6302,7 @@
   "compressionBudgetHint": "这里的百分比，是按当前还能发给模型的输入容量计算的。",
   "compressionPreviewAction": "本地预览",
   "compressionSaveRecipeAction": "保存方案",
-  "compressionManualRange": "本次压缩范围",
+  "compressionManualRange": "压缩范围",
   "compressionScopeKeepHint": "最近这几轮保留原文，更早的收成摘要。自动压缩也用这个轮数。",
   "compressionScopeAllHint": "把当前能看到的历史全部收成摘要，不单独保留最近原文。原来的消息仍然可以查看。",
   "compressionScopeStartHint": "在字数限制内，选较早的完整消息来压缩，没选中的仍保留原文。",
@@ -6318,7 +6318,7 @@
   "requestBudgetBody": "请求体（MiB）",
   "requestBudgetProviderHelp": "这些是发送前的本地检查，不代表供应商上限。留空使用提示中的默认值。图片大小按 Base64 编码后计算；请求体大小包含完整 JSON。",
   "requestBudgetModelHelp": "为此模型覆盖本地发送限制。留空继承提示中的供应商设置。图片大小按 Base64 编码后计算；请求体大小包含完整 JSON。",
-  "requestBudgetRetentionHelp": "调大限制不会增加自动保留的历史图片，可固定需要保留的图片。较大的预算会增加设备内存占用。",
+  "requestBudgetRetentionHelp": "自动管理图片时，会同时遵循这里的预算和「图片上下文」中设置的保留张数。较大的预算会增加设备内存占用。",
   "requestBudgetInvalid": "请输入正数大小和正整数图片数量，或留空继承默认值。",
   "requestBudgetBytes": "{mib} MiB（{bytes} 字节）",
   "requestBudgetSingleError": "Kelivo 本地预检：本次请求第 {index} 张图片编码后为 {actual}，超过单张预算 {limit}。",
@@ -6445,7 +6445,7 @@
   "storageImageSourceBusy": "正在生成回复，请在回复结束后再查看。",
   "storageImageSourceFailed": "查找原消息失败，请重试。",
   "storageAttachmentDetailsTitle": "文件信息",
-  "compressionCarryTitle": "原样带上你之前说的话",
+  "compressionCarryTitle": "保留我的原话",
   "compressionCarryHint": "收进摘要的那部分里，你发过的消息会原文一起发给模型，不只留下摘要里的转述。",
   "compressionCarryCountLabel": "带上最近",
   "compressionCarryUnit": "条",
@@ -6640,7 +6640,7 @@
   "creationEmptyTitle": "从你的创意开始",
   "creationEmptyBody": "描述想要的作品，发送第一条提示词后会新建一个话题，之后的修改也会留在这里。",
   "creationAddReference": "添加参考图",
-  "creationReferenceTooLarge": "参考图总大小不能超过 20 MB。",
+  "creationReferenceTooLarge": "每张参考图最大为 {limit} MiB。",
   "creationImageUse": "图片用途",
   "creationAutoProtocol": "自动 · {protocol}",
   "creationProtocolFirstFrameOnly": "{protocol}（仅首帧）",
@@ -7147,47 +7147,47 @@
   "messageFavoritesDeleteNotice": "其中有 {count} 条收藏的回答，删除后也会从收藏中移除。",
   "messageFavoritesKeyOpen": "回到原对话",
   "messageFavoritesCopy": "复制",
-  "settingsPagePlugins": "\u63d2\u4ef6",
-  "pluginsTitle": "\u63d2\u4ef6",
-  "pluginsSubtitle": "\u7528 Lua \u811a\u672c\u4e3a\u6240\u6709 API \u8c03\u6574\u63d0\u793a\u8bcd",
-  "pluginsEmpty": "\u8fd8\u6ca1\u6709\u63d2\u4ef6\u3002\u5bfc\u5165\u4e00\u4e2a\uff0c\u6216\u8005\u81ea\u5df1\u5199\u4e00\u4e2a\u3002",
-  "pluginsBuiltinBadge": "\u5185\u7f6e",
-  "pluginsEnabledLabel": "\u542f\u7528",
-  "pluginsVersionLabel": "\u7248\u672c {version}",
-  "pluginsAddTitle": "\u6dfb\u52a0\u63d2\u4ef6",
-  "pluginsImportFile": "\u4ece\u6587\u4ef6\u5bfc\u5165",
-  "pluginsImportUrl": "\u4ece\u63d2\u4ef6\u4ed3\u5e93\u5bfc\u5165",
-  "pluginsCreate": "\u65b0\u5efa\u63d2\u4ef6",
-  "pluginsRegistryTitle": "\u63d2\u4ef6\u4ed3\u5e93",
+  "settingsPagePlugins": "插件",
+  "pluginsTitle": "插件",
+  "pluginsSubtitle": "用 Lua 脚本为所有 API 调整提示词",
+  "pluginsEmpty": "还没有插件。导入一个，或者自己写一个。",
+  "pluginsBuiltinBadge": "内置",
+  "pluginsEnabledLabel": "启用",
+  "pluginsVersionLabel": "版本 {version}",
+  "pluginsAddTitle": "添加插件",
+  "pluginsImportFile": "从文件导入",
+  "pluginsImportUrl": "从插件仓库导入",
+  "pluginsCreate": "新建插件",
+  "pluginsRegistryTitle": "插件仓库",
   "pluginsRegistryUrlHint": "https://example.com/plugins/index.json",
-  "pluginsRegistryEmpty": "\u8fd9\u4e2a\u4ed3\u5e93\u91cc\u6ca1\u6709\u63d2\u4ef6\u3002",
-  "pluginsRegistryLoad": "\u52a0\u8f7d",
-  "pluginsImportSuccess": "\u63d2\u4ef6\u5df2\u5b89\u88c5",
-  "pluginsImportFailed": "\u63d2\u4ef6\u5b89\u88c5\u5931\u8d25",
-  "pluginsInvalidBundle": "\u8fd9\u4e2a\u6587\u4ef6\u4e0d\u662f clab \u63d2\u4ef6\u5305\u3002",
-  "pluginsDeleteConfirmTitle": "\u5220\u9664\u63d2\u4ef6\uff1f",
-  "pluginsDeleteConfirmMessage": "\u811a\u672c\u4e0e\u5b83\u7684\u8bbe\u7f6e\u4f1a\u88ab\u5220\u9664\u3002\u5185\u7f6e\u63d2\u4ef6\u53ea\u80fd\u505c\u7528\u3002",
-  "pluginsSectionSettings": "\u63d2\u4ef6\u8bbe\u7f6e",
-  "pluginsSectionPermissions": "\u6743\u9650",
-  "pluginsSectionScript": "\u811a\u672c",
-  "pluginsPermissionNetwork": "\u8054\u7f51",
-  "pluginsPermissionFiles": "\u8bfb\u53d6\u5e94\u7528\u6587\u4ef6",
-  "pluginsPermissionNetworkHint": "\u53ea\u5141\u8bb8\u8bbf\u95ee\u4e0b\u9762\u5217\u51fa\u7684\u57df\u540d\uff0c\u8bf7\u6c42\u7531\u5e94\u7528\u53d1\u8d77\uff0c\u4e0d\u5728 Lua \u91cc\u6267\u884c\u3002",
-  "pluginsPermissionFilesHint": "\u53ea\u8bfb\u8bbf\u95ee\u5e94\u7528\u6587\u6863\u76ee\u5f55\u91cc\u7684\u6587\u4ef6\uff0c\u5355\u4e2a\u6587\u4ef6\u4e0d\u8d85\u8fc7 1 MB\u3002",
-  "pluginsAllowedHosts": "\u5141\u8bb8\u7684\u57df\u540d",
-  "pluginsEditScriptTooltip": "\u7f16\u8f91\u811a\u672c",
-  "pluginsEditTitle": "\u7f16\u8f91\u63d2\u4ef6",
-  "pluginsNewTitle": "\u65b0\u5efa\u63d2\u4ef6",
+  "pluginsRegistryEmpty": "这个仓库里没有插件。",
+  "pluginsRegistryLoad": "加载",
+  "pluginsImportSuccess": "插件已安装",
+  "pluginsImportFailed": "插件安装失败",
+  "pluginsInvalidBundle": "这个文件不是 clab 插件包。",
+  "pluginsDeleteConfirmTitle": "删除插件？",
+  "pluginsDeleteConfirmMessage": "脚本与它的设置会被删除。内置插件只能停用。",
+  "pluginsSectionSettings": "插件设置",
+  "pluginsSectionPermissions": "权限",
+  "pluginsSectionScript": "脚本",
+  "pluginsPermissionNetwork": "联网",
+  "pluginsPermissionFiles": "读取应用文件",
+  "pluginsPermissionNetworkHint": "只允许访问下面列出的域名，请求由应用发起，不在 Lua 里执行。",
+  "pluginsPermissionFilesHint": "只读访问应用文档目录里的文件，单个文件不超过 1 MB。",
+  "pluginsAllowedHosts": "允许的域名",
+  "pluginsEditScriptTooltip": "编辑脚本",
+  "pluginsEditTitle": "编辑插件",
+  "pluginsNewTitle": "新建插件",
   "pluginsFieldId": "ID",
-  "pluginsFieldIdHint": "\u5b57\u6bcd\u3001\u6570\u5b57\u3001\u70b9\u4e0e\u77ed\u6a2a\u7ebf\uff0c\u4f8b\u5982 com.example.weather",
-  "pluginsIdRequired": "ID \u4e0d\u80fd\u4e3a\u7a7a\u3002",
-  "pluginsIdInvalid": "\u53ea\u80fd\u7528\u5b57\u6bcd\u3001\u6570\u5b57\u3001\u70b9\u3001\u77ed\u6a2a\u7ebf\u6216\u4e0b\u5212\u7ebf\uff0c\u4e14\u4ee5\u5b57\u6bcd\u6216\u6570\u5b57\u5f00\u5934\u3002",
-  "pluginsFieldName": "\u540d\u79f0",
-  "pluginsFieldVersion": "\u7248\u672c",
-  "pluginsFieldDescription": "\u8bf4\u660e",
-  "pluginsFieldHosts": "\u5141\u8bb8\u7684\u57df\u540d",
-  "pluginsFieldHostsHint": "\u7528\u9017\u53f7\u5206\u9694\uff1b\u4ee5\u70b9\u5f00\u5934\u8868\u793a\u5339\u914d\u6240\u6709\u5b50\u57df\u540d\u3002",
-  "pluginsFieldScript": "Lua \u811a\u672c",
+  "pluginsFieldIdHint": "字母、数字、点与短横线，例如 com.example.weather",
+  "pluginsIdRequired": "ID 不能为空。",
+  "pluginsIdInvalid": "只能用字母、数字、点、短横线或下划线，且以字母或数字开头。",
+  "pluginsFieldName": "名称",
+  "pluginsFieldVersion": "版本",
+  "pluginsFieldDescription": "说明",
+  "pluginsFieldHosts": "允许的域名",
+  "pluginsFieldHostsHint": "用逗号分隔；以点开头表示匹配所有子域名。",
+  "pluginsFieldScript": "Lua 脚本",
   "pluginsFieldScriptHint": "定义 function on_request(ctx) 并返回一个表。",
   "contextLogSourcePlugin": "插件",
   "pluginsExportTooltip": "导出插件",
@@ -7234,5 +7234,186 @@
   "pluginsHostRuntimeTitle": "JS 插件需要 Node 运行时",
   "pluginsHostRuntimeBody": "先在工作区 - 环境里安装 Node 运行时，JS 插件才能运行。",
   "pluginsHostServerTitle": "@clab/node-host 未启用",
-  "pluginsHostServerBody": "在 MCP 设置里启用 @clab/node-host，JS 插件才能运行。"
+  "pluginsHostServerBody": "在 MCP 设置里启用 @clab/node-host，JS 插件才能运行。",
+  "sideDrawerCopySucceeded": "已创建会话副本",
+  "sideDrawerCopyFailed": "创建会话副本失败",
+  "titleModelAutoTiming": "自动生成时机",
+  "titleModelAfterFirstMessage": "首条消息发出后",
+  "titleModelAfterFirstReply": "首轮回复完成后",
+  "providerSponsorX6AiDescription": "一个 Key 畅用 Claude、GPT、Gemini、DeepSeek、Grok 等主流模型，完全兼容 OpenAI 接口。订阅套餐超划算，低至每月 5 美元，折合人民币每天 1 块钱。提供 Windows、Mac、安卓、iPhone、鸿蒙全平台客户端，免配置、开箱即用，新手也能轻松上手。点击注册，首充立减 20%。",
+  "workspaceToolStepRead": "读取 {name}",
+  "@workspaceToolStepRead": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceToolStepView": "查看 {name}",
+  "@workspaceToolStepView": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceToolStepWrite": "写入 {name}",
+  "@workspaceToolStepWrite": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceToolStepEdit": "编辑 {name}",
+  "@workspaceToolStepEdit": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceToolStepList": "列出 {path}",
+  "@workspaceToolStepList": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceToolStepGlob": "查找 {pattern}",
+  "@workspaceToolStepGlob": {
+    "placeholders": {
+      "pattern": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceToolStepGrep": "搜索「{pattern}」",
+  "@workspaceToolStepGrep": {
+    "placeholders": {
+      "pattern": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceToolGroupTitle": "查看文件",
+  "workspaceToolGroupSteps": "{count} 步",
+  "@workspaceToolGroupSteps": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceToolStop": "停止这条命令",
+  "workspaceToolWaitingOutput": "等待输出…",
+  "workspaceToolShowHiddenLines": "展开中间 {count} 行",
+  "@workspaceToolShowHiddenLines": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceToolApprovalMore": "更多",
+  "workspaceToolDurationMin": "{minutes} 分钟",
+  "@workspaceToolDurationMin": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceToolDurationMinSec": "{minutes} 分 {seconds} 秒",
+  "@workspaceToolDurationMinSec": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      },
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "browserCopyImageAddress": "复制图片地址",
+  "imageContextHistoryLimit": "历史图片保留张数",
+  "imageContextBudgetOnly": "仅按图片预算",
+  "requestBudgetUnlimited": "不限制",
+  "worldBookGroupOrder": "调整分组顺序",
+  "tokenUsageConversationCost": "当前话题累计费用",
+  "tokenUsagePricedConversationCost": "话题累计费用（仅已计价）",
+  "tokenUsageShowConversationCost": "在用量详情中显示话题累计费用",
+  "compressionSettingsTitle": "上下文压缩",
+  "compressionQuickAction": "立即压缩",
+  "compressionCustomAction": "自定义压缩",
+  "compressionEnableGlobal": "全局开启自动压缩",
+  "compressionDisableChat": "本对话不再提醒",
+  "compressionCompressAndSend": "压缩并发送",
+  "compressionConfirmMultiple": "多次摘要请求前询问",
+  "compressionMultipleNotice": "这次压缩预计需要 {count} 次请求，约读 {tokens} tokens。",
+  "compressionAlwaysAllow": "以后允许多次请求",
+  "compressionOverflowNotice": "这次请求超过了模型的上下文上限。",
+  "compressionLearnedWindow": "服务商报错确认",
+  "compressionProviderWindow": "未识别模型的默认上下文窗口",
+  "compressionProviderWindowHint": "Token 数，可留空",
+  "compressionTriggerPoint": "预计在输入达到 {tokens} tokens 时触发压缩。",
+  "compressionProgressAvailable": "已保存 {count} 段，可以继续压缩。",
+  "compressionTruncated": "摘要模型的输出在完成前被截断。",
+  "compressionModelRefused": "摘要模型拒绝处理这段内容。",
+  "compressionThisChatAuto": "本对话自动压缩",
+  "compressionCustomize": "自定义",
+  "compressionSources": "原文与附件",
+  "compressionContinueInNewChat": "在新对话中继续",
+  "compressionViaServer": "OpenAI 原生压缩",
+  "compressionFollowChat": "跟随对话",
+  "compressionAutoRules": "自动压缩规则",
+  "compressionSummaryContent": "摘要内容",
+  "compressionHttpSource": "模型服务（HTTP {status}）",
+  "compressionProviderSource": "模型服务",
+  "compressionLocalSource": "本地处理",
+  "compressionNetworkSource": "网络连接",
+  "compressionUnknownSource": "原因未明",
+  "compressionHttpAuthFailed": "验证失败，请检查模型凭据。",
+  "compressionHttpDenied": "模型服务拒绝访问。",
+  "compressionHttpUnavailable": "服务暂时不可用。",
+  "compressionPartsDone": "已完成 {count} 段",
+  "compressionMethod": "压缩方式",
+  "compressionTextSummary": "文本摘要",
+  "compressionBackgroundAndTools": "背景与工具",
+  "displaySettingsPageModelSelectorTitle": "模型选择器",
+  "displaySettingsPageModelSelectorTwoLineTitle": "舒展双行显示",
+  "displaySettingsPageModelSelectorTwoLineSubtitle": "模型名独占上方、能力胶囊排在下方，适合中转长模型名与多模态模型。",
+  "displaySettingsPageModelSelectorRightRailTitle": "右侧供应商滑动索引",
+  "displaySettingsPageModelSelectorRightRailSubtitle": "上下滑动可定位分组，按住供应商图标不动可打开该供应商的模型列表。",
+  "displaySettingsPageModelSelectorAutoExpandTitle": "点按索引时展开分组",
+  "displaySettingsPageModelSelectorAutoExpandSubtitle": "点按右侧索引可展开对应分组，滑动时保留原来的折叠状态。",
+  "modelSelectSheetRailModelCount": "{count} 个模型",
+  "modelSelectSheetRailExpandedBadge": "已展开",
+  "modelSelectSheetRailSemanticsLabel": "供应商快捷索引",
+  "appControlTitle": "应用控制",
+  "appControlSubtitle": "允许助手查看和修改 Kelivo 设置、查阅应用用法。",
+  "appControlEnableAction": "开启",
+  "appControlEnableTitle": "开启应用控制",
+  "appControlEnableIntro": "{name}将可以查看和修改 Kelivo 的设置。",
+  "appControlDirectTitle": "直接执行",
+  "appControlDirectBody": "读取日志和设置，新增供应商，修改提示词或世界书。可撤销的改动会在对话里显示撤销按钮。",
+  "appControlAskTitle": "先问你",
+  "appControlAskBody": "删除、替换密钥、更换地址、配置本地 MCP 命令、设置定时任务及批量修改会请求批准。",
+  "appControlLimitsTitle": "权限范围之外",
+  "appControlLimitsBody": "无法读取已保存的密钥、给自己开放工具权限、备份或恢复应用数据。",
+  "appControlWebNotice": "这个助手还可以读取网页。网页里的内容可能影响它请求的设置改动。",
+  "appControlReadGroup": "查阅",
+  "appControlFillKey": "填写密钥",
+  "appControlUndoChanged": "这一步之后，对象或它的引用已发生变化。",
+  "appControlUndoUnavailable": "这一步当前无法在此处撤销。",
+  "appControlImpact": "连带影响",
+  "appControlEffect": "{kind, select, credential{旧密钥不会保留。} endpoint{已保存的凭据可能会发往新地址。} localCommand{连接时会在本机启动此进程。} schedule{任务会在你不在场时运行并消耗模型额度。} bulk{将修改多个已有条目。} delete{删除后无法撤销。} overwrite{现有文件内容将被替换。} currentConversation{当前对话正在使用此供应商。} selected{当前选择将会变更。} other{{kind}}}",
+  "appControlConversationReferences": "{count} 个对话将恢复使用各自助手的模型。",
+  "appControlModelReference": "将清空{slot}的模型选择。",
+  "appControlAction": "{action, select, list{列出} show{查看} help{查阅} add{新增} set{修改} remove{删除} enable{启用} disable{停用} fetch{拉取} clear{清空} open{打开} assign{分配} choose{选择} import{导入} export{导出} other{查看}}{object} {target}",
+  "appControlFailed": "没有执行",
+  "appControlKeyState": "{state, select, set{已设置} other{未设置}}",
+  "appControlEditConflict": "编辑期间设置已变更，请重新打开查看最新内容。",
+  "appControlUndoHistoryFailed": "改动已撤销，聊天记录未能保存这一步的最新状态。"
 }

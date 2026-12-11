@@ -15,6 +15,8 @@ import 'package:Kelivo/core/models/native_compaction.dart';
 import 'package:Kelivo/core/models/image_context.dart';
 import 'package:Kelivo/core/models/instruction_injection.dart';
 import 'package:Kelivo/core/models/world_book.dart';
+import 'package:Kelivo/core/models/scheduled_task.dart';
+import 'package:Kelivo/core/services/scheduled_task_text_executor.dart';
 import 'package:Kelivo/core/services/memory/memory_prompts.dart';
 import 'package:Kelivo/core/models/memory_entry.dart';
 import 'package:Kelivo/core/models/message_part.dart';
@@ -48,6 +50,10 @@ import 'package:Kelivo/core/providers/user_provider.dart';
 import 'package:Kelivo/core/providers/world_book_provider.dart';
 import 'package:Kelivo/core/services/chat/chat_service.dart';
 import 'package:Kelivo/core/services/api/request_image_context.dart';
+import 'package:Kelivo/core/services/api/chat_api_service.dart';
+import 'package:Kelivo/core/services/tools/generate_image_tool.dart';
+import 'package:Kelivo/features/home/services/ask_user_interaction_service.dart';
+import 'package:Kelivo/features/home/services/tool_approval_service.dart';
 import 'package:Kelivo/features/home/services/message_builder_service.dart';
 import 'package:Kelivo/features/home/services/ocr_service.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
@@ -121,11 +127,29 @@ class _CompressionPaths extends PathProviderPlatform {
   Future<String?> getTemporaryPath() async => '$path/tmp';
 }
 
-class _Routes extends Fake implements McpToolRouteSnapshot {}
+class _Routes extends Fake implements McpToolRouteSnapshot {
+  @override
+  bool containsExposedName(String name) => false;
+}
 
 class _Stream extends Fake implements stream_ctrl.StreamController {}
 
 class _Generation extends Fake implements GenerationController {
+  _Generation([this.tools = const []]);
+  final List<Map<String, dynamic>> tools;
+  @override
+  ToolCallHandler? buildToolCallHandler(
+    SettingsProvider settings,
+    Assistant? assistant, {
+    ToolApprovalService? approvalService,
+    AskUserInteractionService? askUserService,
+    String? conversationId,
+    McpToolRouteSnapshot? mcpRouteSnapshot,
+    WorkspaceToolContext? workspaceContext,
+    String? requestProvider,
+    String? requestModel,
+    bool unattended = false,
+  }) => null;
   @override
   Map<String, String>? buildCustomHeaders(Assistant? assistant) => null;
   @override
@@ -146,7 +170,7 @@ class _Generation extends Fake implements GenerationController {
     McpToolRouteSnapshot? mcpRouteSnapshot,
     WorkspaceToolContext? workspaceContext,
     String? conversationId,
-  }) => [];
+  }) => tools;
 }
 
 class _ClockGeneration extends MessageGenerationService {
@@ -347,10 +371,12 @@ void main() {
     chat.storedMessages.add(m);
   }
 
-  MessageGenerationService generation() => MessageGenerationService(
+  MessageGenerationService generation([
+    List<Map<String, dynamic>> tools = const [],
+  ]) => MessageGenerationService(
     chatService: chat,
     messageBuilderService: builder,
-    generationController: _Generation(),
+    generationController: _Generation(tools),
     streamController: _Stream(),
     contextProvider: context,
   );
@@ -408,6 +434,59 @@ void main() {
     assemble: g.previewContextAssembly,
     runEstimate: <T>(T Function() computation) async => computation(),
   );
+
+  testWidgets('Gemini preview counts only compatible client declarations', (
+    tester,
+  ) async {
+    await mount(tester);
+    await tester.runAsync(() async {
+      await seedUser('hello');
+      await chat.setImageContextSettings(
+        'one',
+        const ImageContextSettings(allowRecall: true),
+      );
+      const viewer = {
+        'type': 'function',
+        'function': {
+          'name': 'view_image',
+          'parameters': {
+            'type': 'object',
+            'properties': {
+              'image_id': {'type': 'string'},
+            },
+          },
+        },
+      };
+      final g = generation([viewer]);
+      for (final (model, enabled, expectViewer) in [
+        ('gemini-2.5-flash', ['search'], false),
+        ('gemini-2.5-flash', <String>[], true),
+        ('gemini-3-pro-preview', ['search'], true),
+      ]) {
+        await settings.setProviderConfig(
+          'Test',
+          settings
+              .getProviderConfig('Test')
+              .copyWith(
+                providerType: ProviderKind.google,
+                modelOverrides: {
+                  model: {
+                    'builtInTools': enabled,
+                    'input': ['text', 'image'],
+                  },
+                },
+              ),
+        );
+        final preview = await g.previewContextAssembly(
+          conversationId: 'one',
+          providerKey: 'Test',
+          modelId: model,
+          assistantId: 'assistant',
+        );
+        expect(preview.tools.contains(viewer), expectViewer);
+      }
+    });
+  });
 
   testWidgets(
     'manual and automatic compression share the resolved request timeout',
@@ -524,14 +603,17 @@ void main() {
                 return request.config;
               }
 
+              await settings.setCompressionDefaults(
+                const CompressionConfig(requestTimeoutMinutes: 7),
+              );
               await chat.setCompressionOverrides('one', {});
               expect(
                 (await resolved()).requestTimeout,
                 const Duration(minutes: 7),
               );
-              await chat.setCompressionOverrides('one', {
-                'requestTimeoutMinutes': 10,
-              });
+              await settings.setCompressionDefaults(
+                const CompressionConfig(requestTimeoutMinutes: 10),
+              );
               expect(
                 (await resolved()).requestTimeout,
                 const Duration(minutes: 10),
@@ -545,6 +627,11 @@ void main() {
               await chat.setCompressionOverrides('one', {
                 'requestTimeoutMinutes': null,
               });
+              expect(
+                (await resolved()).requestTimeout,
+                const Duration(minutes: 10),
+              );
+              await settings.setCompressionDefaults(const CompressionConfig());
               expect((await resolved()).requestTimeout, isNull);
             }
           }
@@ -686,6 +773,90 @@ void main() {
     },
   );
 
+  testWidgets(
+    'scheduled context respects changes to summary World Book matching',
+    (tester) async {
+      await mount(tester);
+      await tester.runAsync(() async {
+        await seedUser('Original message');
+        await repository.appendContextOperation(
+          'one',
+          ContextOperation(
+            id: 'prior',
+            kind: ContextOperationKind.compress,
+            sourceGroups: const ['user'],
+            anchorGroupId: 'user',
+            appliedAfterGroupId: 'user',
+            dependencies: const [],
+            createdAt: DateTime(2026),
+            summary: 'SUMMARY_ONLY',
+          ),
+          expectedFingerprint: ContextHistory.fingerprint(
+            chat.storedMessages,
+            const [],
+          ),
+        );
+        await books.addBook(
+          const WorldBook(
+            id: 'book',
+            entries: [
+              WorldBookEntry(
+                id: 'match',
+                keywords: ['SUMMARY_ONLY'],
+                content: 'BOOK_MATCH',
+              ),
+            ],
+          ),
+        );
+        await books.setActiveBookIds(['book'], assistantId: 'assistant');
+        final executor = ScheduledTaskTextExecutor(
+          chat: chat,
+          settings: settings,
+          assistants: assistants,
+          promptConfiguration: (_) => null,
+          busy: (_) => false,
+          buildContext: (_, assistant, conversation, model) =>
+              builder.buildDetachedTextContext(
+                assistant: assistant,
+                conversation: conversation,
+                modelId: model,
+                settings: settings,
+              ),
+        );
+        const task = ScheduledTask(
+          id: 'scheduled',
+          name: 'Follow-up',
+          prompt: 'Continue',
+          assistantId: 'assistant',
+          mode: ScheduledTaskMode.followUp,
+          conversationId: 'one',
+          hour: 12,
+          minute: 0,
+        );
+        final initial = await executor.revision(task);
+        for (final scan in [true, false]) {
+          await chat.setCompressionOverrides('one', {
+            'summaryInWorldBookScan': scan,
+          });
+          final messages = await executor.buildContext(
+            task,
+            assistants.getById('assistant')!,
+            chat.getConversation('one'),
+            'opaque',
+          );
+          final text = jsonEncode(messages);
+          expect(text, contains('SUMMARY_ONLY'));
+          expect(text.contains('BOOK_MATCH'), scan);
+          expect(text, isNot(contains('_contextSummary')));
+          expect(
+            executor.sameConfiguration(initial, await executor.revision(task)),
+            !scan,
+          );
+        }
+      });
+    },
+  );
+
   testWidgets('compression respects history and reference settings', (
     tester,
   ) async {
@@ -776,6 +947,12 @@ void main() {
                 sticky: 5,
               ),
               WorldBookEntry(
+                id: 'summary-reference',
+                keywords: ['PAST_SUMMARY'],
+                content: 'MATCHED_FROM_SUMMARY',
+                scanDepth: 100,
+              ),
+              WorldBookEntry(
                 id: 'future',
                 keywords: ['FUTURE_TRIGGER'],
                 content: 'FUTURE_REFERENCE',
@@ -806,8 +983,6 @@ void main() {
           (true, false),
         ]) {
           final config = CompressionConfig(
-            summaryTokens: 512,
-            maxOutputTokens: 4096,
             includeReference: includeReference,
             includeInstructionInjections: includeInstructionInjections,
           );
@@ -831,10 +1006,7 @@ void main() {
             preview.prompt.contains(card.prompt),
             includeReference && includeInstructionInjections,
           );
-          await chat.setCompressionOverrides('one', {
-            'includeReference': includeReference,
-            'includeInstructionInjections': includeInstructionInjections,
-          });
+          await settings.setCompressionDefaults(config);
           final request = await vm.buildCompressionRequest(
             'one',
             options: options,
@@ -852,6 +1024,34 @@ void main() {
           expect(reference, isNot(contains('SUPERSEDED_MEMORY')));
           expect(reference, isNot(contains('FUTURE_')));
         }
+        // Preview and trial generation use this form's unsaved choices.
+        for (final scan in [true, false]) {
+          final defaults = CompressionConfig(
+            includeReference: true,
+            summaryInWorldBookScan: !scan,
+          );
+          await settings.setCompressionDefaults(defaults);
+          final overrides = {'summaryInWorldBookScan': scan};
+          final draft = CompressContextOptions.fromJson({
+            ...options.toJson(),
+            'settingsOverrides': overrides,
+          });
+          final preview = await vm.previewCompressionRequest(
+            'one',
+            draft,
+            defaults.forConversation(overrides),
+            history: Future.value(history),
+          );
+          final trial = await vm.buildCompressionRequest('one', options: draft);
+          expect(preview.prompt.contains('MATCHED_FROM_SUMMARY'), scan);
+          expect(
+            (await trial.loadReference!(
+              selection,
+            )).contains('MATCHED_FROM_SUMMARY'),
+            scan,
+          );
+          expect(settings.compressionDefaults.summaryInWorldBookScan, !scan);
+        }
         expect((await preview(g)).injectionsText, contains(card.prompt));
         await assistants.updateAssistant(
           assistants.getById('assistant')!.copyWith(useUserProfile: false),
@@ -863,6 +1063,7 @@ void main() {
           messages: selection.input,
           promptTime: DateTime(2026),
           includeInstructionInjections: false,
+          summaryInWorldBookScan: false,
         );
         expect(optedOut, contains('Ordinary reference memory'));
         expect(optedOut, isNot(contains('<user_profile')));
@@ -875,7 +1076,10 @@ void main() {
         final orphanPreview = await vm.previewCompressionRequest(
           'one',
           options,
-          const CompressionConfig(),
+          const CompressionConfig(
+            includeReference: true,
+            includeInstructionInjections: true,
+          ),
           history: Future.value(history),
         );
         expect(orphanPreview.prompt, contains(card.prompt));
@@ -890,6 +1094,7 @@ void main() {
           messages: summaries,
           promptTime: DateTime(2026),
           includeInstructionInjections: false,
+          summaryInWorldBookScan: false,
         );
         expect(summaryReference, isNot(contains('FUTURE_')));
       } finally {
@@ -937,7 +1142,7 @@ void main() {
           final request = await vm.buildCompressionRequest(
             'one',
             options: options,
-            configOverride: const CompressionConfig(),
+            configOverride: const CompressionConfig(includeReference: true),
           );
           final selection = selectCompressionHistory(
             chat.storedMessages,
@@ -1087,6 +1292,178 @@ void main() {
     chat.storedMessages.add(message);
   }
 
+  testWidgets(
+    'ordinary sends reuse the selected history while image policies and previews see older uploads',
+    (tester) async {
+      await mount(tester);
+      await tester.runAsync(() async {
+        final older = ChatMessage(
+          id: 'older-upload',
+          conversationId: 'one',
+          role: 'user',
+          parts: const [ImagePart(uri: 'data:image/png;base64,AQID')],
+        );
+        await repository.putMessage(older);
+        await seedUser('current window');
+        final image = RequestImageContext.collect([older]).single;
+        final service = generation();
+        final ordinary = await prepare(service);
+        expect(ordinary.imageContext!.images, isEmpty);
+        expect(ordinary.imageContext!.latestUserId, 'user');
+        final panel = await service.previewContextAssembly(
+          conversationId: 'one',
+          providerKey: 'Test',
+          modelId: 'opaque',
+          assistantId: 'assistant',
+          messagesOverride: chat.storedMessages,
+        );
+        expect(panel.imageContext!.images.single.handle, image.handle);
+        for (final policy in [
+          const ImageContextSettings(automatic: true),
+          const ImageContextSettings(allowRecall: true),
+          ImageContextSettings(excluded: {image.exclusionKey}),
+        ]) {
+          await chat.setImageContextSettings('one', policy);
+          final managed = await prepare(service);
+          expect(managed.imageContext!.images.single.handle, image.handle);
+          expect(managed.apiMessages, ordinary.apiMessages);
+        }
+        await chat.setImageContextSettings('one', const ImageContextSettings());
+        chat.storedMessages.insert(
+          0,
+          ChatMessage(
+            id: '${ContextOperation.summaryPrefix}op',
+            conversationId: 'one',
+            role: 'user',
+            content: 'summary',
+          ),
+        );
+        expect(
+          (await prepare(service)).imageContext!.images.single.handle,
+          image.handle,
+        );
+      });
+    },
+  );
+
+  for (final ocr in [false, true]) {
+    testWidgets(
+      'new image references extend user messages without changing tool definitions: OCR=$ocr',
+      (tester) async {
+        await mount(tester);
+        await tester.runAsync(() async {
+          if (ocr) {
+            await settings.setOcrModel('Test', 'opaque');
+            await settings.setOcrEnabled(true);
+            builder = MessageBuilderService(
+              chatService: chat,
+              contextProvider: context,
+              ocrHandler: (paths, {revisionId, session, requestId}) async =>
+                  'OCR text',
+            );
+          }
+          final schema = GenerateImageTool.definition(allowReferences: true);
+          final service = generation([schema]);
+          ChatMessage upload(String owner, MessagePart image) => ChatMessage(
+            id: owner,
+            conversationId: 'one',
+            role: 'user',
+            parts: [const TextPart('edit this'), image],
+          );
+          final a = upload(
+            'u1',
+            const FilePart(
+              uri: 'data:image/png;base64,AQID',
+              name: 'drawing.png',
+              mime: 'application/octet-stream',
+            ),
+          );
+          final b = upload(
+            'u2',
+            const ImagePart(
+              uri: 'data:image/png;base64,BAUG',
+              mime: 'image/png',
+            ),
+          );
+          final idA = RequestImageContext.collect([a]).single.handle;
+          final idB = RequestImageContext.collect([b]).single.handle;
+          await append(a);
+          final first = await prepare(service);
+          String content(PreparedGeneration request, String owner) =>
+              request.apiMessages.singleWhere(
+                    (m) => m[imageContextOwnerKey] == owner,
+                  )['content']
+                  as String;
+          expect(first.toolDefs, [schema]);
+          expect(content(first, 'u1'), contains(idA));
+          expect((await preview(service)).historyText, contains(idA));
+          final original = content(first, 'u1');
+          await first.imageContext!.prepareMessages(
+            first.apiMessages,
+            first.lastUserImagePaths,
+            parseMarkdownImages: false,
+            allowRemoteImages: true,
+            includeGeneratedReferences: true,
+          );
+          expect(content(first, 'u1'), original);
+          expect(first.imageContext!.activeHandles, {idA});
+          await append(
+            ChatMessage(
+              id: 'a1',
+              conversationId: 'one',
+              role: 'assistant',
+              content: 'done',
+            ),
+          );
+          await append(b);
+          final second = await prepare(service);
+          expect(second.toolDefs, first.toolDefs);
+          expect(content(second, 'u1'), content(first, 'u1'));
+          expect(content(second, 'u2'), contains(idB));
+          expect(content(second, 'u2'), isNot(contains(idA)));
+          final previewed = await preview(service);
+          expect(previewed.tools, second.toolDefs);
+          expect(previewed.historyText, contains(idA));
+          expect(previewed.historyText, contains(idB));
+          final compaction = await ChatApiService.prepareNativeCompactionBody(
+            config: settings.getProviderConfig('Test'),
+            modelId: 'opaque',
+            messages: previewed.apiMessages,
+            imageContext: previewed.imageContext,
+            tools: previewed.tools,
+          );
+          expect(
+            jsonEncode(compaction['input']),
+            isNot(contains('Attached image IDs')),
+          );
+          expect(jsonEncode(compaction['input']), contains('edit this'));
+          expect(
+            previewed.apiMessages.singleWhere(
+              (m) => m[imageContextOwnerKey] == 'u1',
+            )['content'],
+            content(second, 'u1'),
+          );
+          expect(
+            second.imageContext!.generationReference(
+              idA,
+              allowedMessages: {'u1', 'u2'},
+              currentSettings: const ImageContextSettings(),
+            ),
+            isNull,
+          );
+          expect(
+            second.imageContext!.generationReference(
+              idB,
+              allowedMessages: {'u1', 'u2'},
+              currentSettings: const ImageContextSettings(),
+            ),
+            isNotNull,
+          );
+        });
+      },
+    );
+  }
+
   Future<void> recordInput(
     _Usage usage,
     PreparedGeneration prepared,
@@ -1106,6 +1483,90 @@ void main() {
       tools: prepared.toolDefs,
       imageContext: prepared.imageContext,
     ),
+  );
+
+  testWidgets(
+    'a reopened real request restores input-only usage only under the measured configuration',
+    (tester) async {
+      await mount(tester);
+      await tester.runAsync(() async {
+        await putProfile('Keeps a garden');
+        await seedUser('What was my hobby?');
+        final prepared = await prepare(generation());
+        final reply = ChatMessage(
+          id: 'measured',
+          conversationId: 'one',
+          role: 'assistant',
+          content: 'done',
+          // Message totals can include several HTTP tool rounds.
+          promptTokens: 9000,
+          completionTokens: 800,
+        );
+        await append(reply);
+
+        Future<ContextUsageSnapshot> reopen() async {
+          final usage = usageService(generation())
+            ..setActiveConversation('one');
+          try {
+            await usage.refresh('one');
+            return usage.current!;
+          } finally {
+            usage.dispose();
+          }
+        }
+
+        // Older messages have usage but no proof of which request it covered.
+        expect((await reopen()).calibrated, isFalse);
+        final live = usageService(generation())..setActiveConversation('one');
+        late final ContextUsageSnapshot measured;
+        try {
+          await recordInput(live, prepared, reply, completion: 0);
+          await live.lastRefresh;
+          measured = live.current!;
+          expect(measured.usedTokens, 601);
+          expect(measured.calibrated, isTrue);
+        } finally {
+          live.dispose();
+        }
+        final restored = await reopen();
+        expect(restored.state, ContextUsageState.estimated);
+        expect(restored.usedTokens, measured.usedTokens);
+        expect(restored.lastRequestInputTokens, 600);
+        expect(restored.buckets.history, measured.buckets.history);
+        expect(restored.buckets.memory, measured.buckets.memory);
+        expect(restored.buckets.tools, measured.buckets.tools);
+
+        final artifacts = harness.database.providerArtifactRows;
+        final receipt = await (harness.database.select(
+          artifacts,
+        )..where((a) => a.revisionId.equals(reply.id))).getSingle();
+        final payload = jsonDecode(receipt.payload) as Map<String, dynamic>;
+        await repository.setProviderArtifact(
+          reply.id,
+          receipt.kind,
+          jsonEncode({...payload, 'total': 999999}),
+        );
+        final damaged = await reopen();
+        expect(damaged.state, ContextUsageState.estimated);
+        expect(damaged.calibrated, isFalse);
+        await repository.setProviderArtifact(
+          reply.id,
+          receipt.kind,
+          receipt.payload,
+        );
+        expect((await reopen()).usedTokens, measured.usedTokens);
+
+        final cfg = settings.getProviderConfig('Test');
+        await settings.setProviderConfig(
+          'Test',
+          cfg.copyWith(baseUrl: 'https://another.example.test'),
+        );
+        expect((await reopen()).calibrated, isFalse);
+        await settings.setProviderConfig('Test', cfg);
+        await putProfile('Collects stamps');
+        expect((await reopen()).calibrated, isFalse);
+      });
+    },
   );
 
   testWidgets(
@@ -1318,6 +1779,10 @@ void main() {
     (tester) async {
       await mount(tester);
       await tester.runAsync(() async {
+        await chat.setImageContextSettings(
+          'one',
+          const ImageContextSettings(automatic: true),
+        );
         await settings.setProviderConfig(
           'Test',
           settings

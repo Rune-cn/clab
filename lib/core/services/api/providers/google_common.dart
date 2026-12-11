@@ -1,3 +1,4 @@
+import '../../app_control/transcript.dart';
 import '../../network/provider_http_exception.dart';
 import '../../network/inline_response.dart';
 import '../request_history_context.dart';
@@ -47,33 +48,22 @@ List<Map<String, dynamic>> _buildGeminiToolsArray({
   List<Map<String, dynamic>>? geminiTools,
 }) {
   final toolsArr = <Map<String, dynamic>>[];
-  if (allowCoexistence) {
-    if (builtIns.contains(BuiltInToolNames.codeExecution)) {
-      toolsArr.add({'codeExecution': {}});
-    }
+  final codeExecution = builtIns.contains(BuiltInToolNames.codeExecution);
+  if (codeExecution) toolsArr.add({'codeExecution': {}});
+  if (allowCoexistence || !codeExecution) {
     if (builtIns.contains(BuiltInToolNames.search)) {
       toolsArr.add({'googleSearch': {}});
     }
     if (builtIns.contains(BuiltInToolNames.urlContext)) {
       toolsArr.add({'urlContext': {}});
     }
-    if (geminiTools != null) {
-      toolsArr.addAll(geminiTools);
-    }
-  } else {
-    if (builtIns.contains(BuiltInToolNames.codeExecution)) {
-      toolsArr.add({'codeExecution': {}});
-    } else if (builtIns.contains(BuiltInToolNames.search) ||
-        builtIns.contains(BuiltInToolNames.urlContext)) {
-      if (builtIns.contains(BuiltInToolNames.search)) {
-        toolsArr.add({'googleSearch': {}});
-      }
-      if (builtIns.contains(BuiltInToolNames.urlContext)) {
-        toolsArr.add({'urlContext': {}});
-      }
-    } else if (geminiTools != null) {
-      toolsArr.addAll(geminiTools);
-    }
+  }
+  if (geminiTools != null &&
+      allowsGeminiFunctionDeclarations(
+        builtIns,
+        allowCoexistence: allowCoexistence,
+      )) {
+    toolsArr.addAll(geminiTools);
   }
   return toolsArr;
 }
@@ -876,9 +866,9 @@ Stream<StreamChunk> sendGoogleStream(
                   arguments:
                       (call['args'] as Map?)?.cast<String, dynamic>() ??
                       const <String, dynamic>{},
-                  metadata: {
-                    'google': {'part': fc.cast<String, dynamic>()},
-                  },
+                  metadata: AppControlTranscript.googleMetadata(
+                    fc.cast<String, dynamic>(),
+                  ),
                 );
               }(),
           ];
@@ -1292,9 +1282,38 @@ Stream<StreamChunk> sendGoogleStream(
         return input;
       }
 
+      // Tools run alongside the stream, look-only ones together.
+      final toolRound = onToolCall == null ? null : ClientToolRound(onToolCall);
+      final startedCallIds = <String>{};
+      Stream<StreamChunk> reportToolResults(
+        Iterable<ExecutedClientTool> executed,
+      ) async* {
+        for (final item in executed) {
+          await for (final resultChunk in emitExecutedClientTool(
+            item,
+            usage: decoder.usage,
+            totalTokens: decoder.usage?.totalTokens ?? 0,
+          )) {
+            if (resultChunk is ToolCallResult) {
+              decoder.functionCallById(item.call.id)!.result = ClientToolResult(
+                (resultChunk.output ?? '').toString(),
+                metadata: resultChunk.metadata,
+              );
+            }
+            yield resultChunk;
+          }
+        }
+      }
+
       final roundImages = _GoogleRoundImages();
       try {
-        await for (final event in parseSseEventStrings(sse)) {
+        final events = parseSseEventStrings(sse);
+        await for (final event in toolRound?.alongside(events) ?? events) {
+          if (event == null) {
+            // A tool finished while the server had nothing to say.
+            yield* reportToolResults(toolRound!.takeFinished());
+            continue;
+          }
           final data = event.data;
           if (data.isEmpty) continue;
           // Gemini can deliver {"error":{code,message,status}}, a prompt-level
@@ -1338,41 +1357,37 @@ Stream<StreamChunk> sendGoogleStream(
             yield await sanitizeStreamChunk(chunk, sanitizeTextIfNeeded);
             if (chunk is ToolCallEnd &&
                 decoder.isClientFunctionCall(chunk.id) &&
-                onToolCall != null) {
+                toolRound != null) {
               final call = decoder.functionCallById(chunk.id)!;
-              if (call.result == null) {
-                final emitCall = emitToolCall(
-                  id: call.id,
-                  name: call.name,
-                  arguments: call.args,
-                  metadata: {
-                    'google': {'part': call.part},
-                  },
+              if (call.result == null && startedCallIds.add(call.id)) {
+                toolRound.add(
+                  emitToolCall(
+                    id: call.id,
+                    name: call.name,
+                    arguments: call.args,
+                    metadata: AppControlTranscript.googleMetadata(call.part),
+                  ),
                 );
-                await for (final resultChunk in executeClientTools(
-                  calls: [emitCall],
-                  onToolCall: onToolCall,
-                  usage: decoder.usage,
-                  totalTokens: decoder.usage?.totalTokens ?? 0,
-                )) {
-                  if (resultChunk is ToolCallResult) {
-                    call.result = ClientToolResult(
-                      (resultChunk.output ?? '').toString(),
-                      metadata: resultChunk.metadata,
-                    );
-                  }
-                  yield resultChunk;
-                }
               }
             }
           }
+          if (toolRound != null) {
+            yield* reportToolResults(toolRound.takeFinished());
+          }
           if (decoded.completed || decoder.canFinishNow) break;
+        }
+        if (toolRound != null) {
+          await for (final item in toolRound.finish()) {
+            yield* reportToolResults([item]);
+          }
         }
         if (decoder.functionCalls.isNotEmpty &&
             !decoder.retryMalformedResponse) {
           await roundImages.restore();
         }
       } finally {
+        // A reply that failed or was cancelled starts no tool still waiting.
+        toolRound?.close();
         await roundImages.close();
       }
       for (final chunk in decoder.onClosed()) {

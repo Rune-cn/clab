@@ -10785,7 +10785,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get workspaceToolTimeout => 'тайм-аут';
 
   @override
-  String get workspaceToolCancelled => 'отменено';
+  String get workspaceToolCancelled => 'остановлено';
 
   @override
   String get workspaceToolInterrupted => 'прервано';
@@ -10872,10 +10872,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get workspaceToolTitleListDir => 'Список каталога';
 
   @override
-  String get workspaceToolTitleGlob => 'Glob';
+  String get workspaceToolTitleGlob => 'Найти файлы';
 
   @override
-  String get workspaceToolTitleGrep => 'Grep';
+  String get workspaceToolTitleGrep => 'Поиск в файлах';
 
   @override
   String workspaceToolCount(int count) {
@@ -11726,7 +11726,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String workspaceToolExitCode(int code) {
-    return 'exit $code';
+    return 'код выхода $code';
   }
 
   @override
@@ -13262,7 +13262,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Разрешает срабатывание только после того, как в чате будет не менее N сообщений. Считаются отдельные сообщения, а не обмены. 0 отключает этот эффект.';
 
   @override
-  String get worldBookDragToReorder => 'Перетащите для изменения порядка';
+  String get worldBookDragToReorder => 'Перетащите, чтобы изменить порядок';
 
   @override
   String worldBookEnabledCount(int enabled, int total) {
@@ -15753,7 +15753,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get toolPermissionFullAccessDesc =>
-      'Позволяет этому чату получать доступ к файлам на этом устройстве, выполнять команды и использовать включённые онлайн-инструменты без запроса каждый раз.';
+      'Позволяет этому чату обращаться к файлам устройства, выполнять команды, использовать включённые онлайн-инструменты и менять настройки через включённое управление приложением без запроса каждый раз.';
 
   @override
   String get compressStaleSnack =>
@@ -15794,7 +15794,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get toolPermissionFullAccessDescMobile =>
-      'Позволяет этому чату автоматически запускать инструменты в песочнице и авторизованных папках без запроса каждый раз.';
+      'Позволяет этому чату использовать инструменты песочницы и авторизованных папок и менять настройки через включённое управление приложением без запроса каждый раз.';
 
   @override
   String get compressTaskAdjustRetry => 'Изменить параметры и повторить';
@@ -16744,7 +16744,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get imageContextAutomaticDescription =>
-      'Дольше сохранять ваши вложения и откладывать более старые изображения инструментов.';
+      'Старые изображения откладываются при превышении лимита количества или бюджета изображений. Ваши загруженные изображения имеют приоритет.';
 
   @override
   String get imageContextActionsHint =>
@@ -16795,16 +16795,33 @@ class AppLocalizationsRu extends AppLocalizations {
       'Просматривайте сжатия и очистки, при необходимости отменяйте их.';
 
   @override
-  String get contextOperationsEmpty => 'Пока нет сжатий или очисток.';
+  String get contextOperationsEmpty => 'Записей пока нет';
 
   @override
   String contextOperationsStored(int count) {
-    return 'Сохранённый чат: сообщений — $count';
+    return 'Сохранено: $count';
   }
 
   @override
   String contextOperationsEffective(int summaries, int messages) {
-    return 'Следующая отправка включит сводок: $summaries, исходных сообщений: $messages.';
+    String _temp0 = intl.Intl.pluralLogic(
+      summaries,
+      locale: localeName,
+      other: '$summaries сводки + ',
+      many: '$summaries сводок + ',
+      few: '$summaries сводки + ',
+      one: '1 сводка + ',
+      zero: '',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      messages,
+      locale: localeName,
+      other: '$messages исходного сообщения',
+      many: '$messages исходных сообщений',
+      few: '$messages исходных сообщения',
+      one: '1 исходное сообщение',
+    );
+    return 'Следующая отправка · $_temp0$_temp1';
   }
 
   @override
@@ -16915,11 +16932,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get compressionMore => 'Дополнительные настройки';
 
   @override
-  String get compressionFocus => 'На чём сделать акцент в этот раз';
+  String get compressionFocus => 'Акцент сводки (необязательно)';
 
   @override
   String get compressionFocusHint =>
-      'Необязательно: ключевые решения, прогресс или детали персонажей';
+      'Например, ключевые решения и открытые задачи';
 
   @override
   String get compressionForConversation => 'Для этого чата';
@@ -16943,7 +16960,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get compressionAutoOff => 'Выкл.';
 
   @override
-  String get compressionAutoNotify => 'Только уведомлять';
+  String get compressionAutoNotify => 'Спрашивать';
 
   @override
   String get compressionAutoOn => 'Автоматически';
@@ -16972,7 +16989,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get compressionWindow => 'Окно планирования автосжатия';
 
   @override
-  String get compressionReference => 'Использовать справочные материалы';
+  String get compressionReference =>
+      'Использовать системный промпт, книгу мира и память';
 
   @override
   String get compressionReferenceHint =>
@@ -16980,7 +16998,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get compressionInstructionInjections =>
-      'Учитывать внедрённые инструкции при сжатии';
+      'Включать внедрения инструкций';
 
   @override
   String get compressionInstructionInjectionsHint =>
@@ -16988,7 +17006,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get compressionToolReferences =>
-      'Оставлять только ссылки на уже прочитанные результаты инструментов';
+      'Использовать ссылки для результатов инструмента чтения';
 
   @override
   String get compressionToolReferencesHint =>
@@ -16996,13 +17014,13 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get compressionSummaryScan =>
-      'Также сопоставлять ключевые слова мировых книг со сводкой';
+      'Сопоставлять ключевые слова книги мира в сводках';
 
   @override
   String get compressionChatModel => 'Следовать текущей модели чата';
 
   @override
-  String get compressionManageTemplates => 'Управление шаблонами и рецептами';
+  String get compressionManageTemplates => 'Управление шаблонами';
 
   @override
   String get compressionLocalPreview =>
@@ -17021,7 +17039,24 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String compressionRange(int count, int turns) {
-    return 'Сжать $count сообщений · сохранить $turns раундов дословно';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count сообщения',
+      many: '$count сообщений',
+      few: '$count сообщения',
+      one: '$count сообщение',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      turns,
+      locale: localeName,
+      other: ' · сохранить последние $turns хода',
+      many: ' · сохранить последние $turns ходов',
+      few: ' · сохранить последние $turns хода',
+      one: ' · сохранить последний ход',
+      zero: '',
+    );
+    return 'Сжать $_temp0$_temp1';
   }
 
   @override
@@ -17302,7 +17337,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get compressionSaveRecipeAction => 'Сохранить рецепт';
 
   @override
-  String get compressionManualRange => 'Область этого сжатия';
+  String get compressionManualRange => 'Диапазон истории';
 
   @override
   String get compressionScopeKeepHint =>
@@ -17358,7 +17393,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get requestBudgetRetentionHelp =>
-      'Увеличение этих лимитов не увеличивает автоматическое сохранение изображений в истории. Закрепляйте изображения, чтобы сохранить их. Большие лимиты могут увеличить расход памяти устройства.';
+      'Автоматическое управление изображениями учитывает эти лимиты и заданное количество изображений в разделе «Контекст изображений». Больший бюджет может увеличить потребление памяти устройства.';
 
   @override
   String get requestBudgetInvalid =>
@@ -18169,8 +18204,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get storageAttachmentDetailsTitle => 'Информация о файле';
 
   @override
-  String get compressionCarryTitle =>
-      'Также отправлять ваши прежние сообщения как есть';
+  String get compressionCarryTitle => 'Сохранять мои сообщения дословно';
 
   @override
   String get compressionCarryHint =>
@@ -18879,8 +18913,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get creationAddReference => 'Добавить референсное изображение';
 
   @override
-  String get creationReferenceTooLarge =>
-      'Общий размер референсных изображений не должен превышать 20 МБ.';
+  String creationReferenceTooLarge(Object limit) {
+    return 'Каждое референсное изображение должно быть не больше $limit МиБ.';
+  }
 
   @override
   String get creationImageUse => 'Использование изображений';
@@ -20913,4 +20948,438 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get pluginsHostServerBody =>
       'Enable the @clab/node-host server in MCP settings so JS plugins can run.';
+
+  @override
+  String get sideDrawerCopySucceeded => 'Копия чата создана';
+
+  @override
+  String get sideDrawerCopyFailed => 'Не удалось создать копию этого чата';
+
+  @override
+  String get titleModelAutoTiming => 'Когда создавать заголовки';
+
+  @override
+  String get titleModelAfterFirstMessage => 'После первого сообщения';
+
+  @override
+  String get titleModelAfterFirstReply => 'После первого ответа';
+
+  @override
+  String get providerSponsorX6AiDescription =>
+      'Один API-ключ для Claude, GPT, Gemini, DeepSeek, Grok и других моделей, полная совместимость с OpenAI. Подписка от \$5 в месяц — примерно 1 юань в день. Клиенты для Windows, Mac, Android, iPhone и HarmonyOS: без настройки, работает сразу, подходит новичкам. Зарегистрируйтесь и получите скидку 20% на первое пополнение.';
+
+  @override
+  String workspaceToolStepRead(String name) {
+    return 'Чтение $name';
+  }
+
+  @override
+  String workspaceToolStepView(String name) {
+    return 'Просмотр $name';
+  }
+
+  @override
+  String workspaceToolStepWrite(String name) {
+    return 'Запись $name';
+  }
+
+  @override
+  String workspaceToolStepEdit(String name) {
+    return 'Редактирование $name';
+  }
+
+  @override
+  String workspaceToolStepList(String path) {
+    return 'Список $path';
+  }
+
+  @override
+  String workspaceToolStepGlob(String pattern) {
+    return 'Найти $pattern';
+  }
+
+  @override
+  String workspaceToolStepGrep(String pattern) {
+    return 'Поиск «$pattern»';
+  }
+
+  @override
+  String get workspaceToolGroupTitle => 'Просмотр файлов';
+
+  @override
+  String workspaceToolGroupSteps(int count) {
+    return '$count шаг(ов)';
+  }
+
+  @override
+  String get workspaceToolStop => 'Остановить эту команду';
+
+  @override
+  String get workspaceToolWaitingOutput => 'Ожидание вывода…';
+
+  @override
+  String workspaceToolShowHiddenLines(int count) {
+    return 'Показать скрытые строки: $count';
+  }
+
+  @override
+  String get workspaceToolApprovalMore => 'Ещё';
+
+  @override
+  String workspaceToolDurationMin(int minutes) {
+    return '$minutes мин';
+  }
+
+  @override
+  String workspaceToolDurationMinSec(int minutes, int seconds) {
+    return '$minutes мин $seconds с';
+  }
+
+  @override
+  String get browserCopyImageAddress => 'Копировать адрес изображения';
+
+  @override
+  String get imageContextHistoryLimit => 'Лимит изображений в истории';
+
+  @override
+  String get imageContextBudgetOnly => 'Только по бюджету изображений';
+
+  @override
+  String get requestBudgetUnlimited => 'Без ограничений';
+
+  @override
+  String get worldBookGroupOrder => 'Изменить порядок групп';
+
+  @override
+  String get tokenUsageConversationCost => 'Итого по чату';
+
+  @override
+  String get tokenUsagePricedConversationCost =>
+      'Итого по чату (только с ценой)';
+
+  @override
+  String get tokenUsageShowConversationCost =>
+      'Показывать стоимость чата в деталях использования';
+
+  @override
+  String get compressionSettingsTitle => 'Сжатие контекста';
+
+  @override
+  String get compressionQuickAction => 'Сжать сейчас';
+
+  @override
+  String get compressionCustomAction => 'Пользовательское сжатие';
+
+  @override
+  String get compressionEnableGlobal => 'Включить автосжатие глобально';
+
+  @override
+  String get compressionDisableChat => 'Больше не спрашивать в этом чате';
+
+  @override
+  String get compressionCompressAndSend => 'Сжать и отправить';
+
+  @override
+  String get compressionConfirmMultiple =>
+      'Спрашивать перед использованием нескольких запросов на сводку';
+
+  @override
+  String compressionMultipleNotice(int count, String tokens) {
+    return 'Сжатие может потребовать около $count запросов и прочитать $tokens токенов.';
+  }
+
+  @override
+  String get compressionAlwaysAllow => 'Всегда разрешать несколько запросов';
+
+  @override
+  String get compressionOverflowNotice =>
+      'Этот запрос превысил контекстное окно модели.';
+
+  @override
+  String get compressionLearnedWindow => 'Сообщено сервисом';
+
+  @override
+  String get compressionProviderWindow =>
+      'Контекстное окно по умолчанию для неизвестных моделей';
+
+  @override
+  String get compressionProviderWindowHint => 'Токены, необязательно';
+
+  @override
+  String compressionTriggerPoint(String tokens) {
+    return 'Сжатие начнётся примерно при $tokens входных токенах.';
+  }
+
+  @override
+  String compressionProgressAvailable(int count) {
+    return 'Сохранено частей: $count. Продолжите, чтобы завершить сжатие.';
+  }
+
+  @override
+  String get compressionTruncated => 'Модель остановилась, не завершив сводку.';
+
+  @override
+  String get compressionModelRefused =>
+      'Модель отказалась суммировать это содержимое.';
+
+  @override
+  String get compressionThisChatAuto => 'Автосжатие этого чата';
+
+  @override
+  String get compressionCustomize => 'Настроить';
+
+  @override
+  String get compressionSources => 'Исходные сообщения и вложения';
+
+  @override
+  String get compressionContinueInNewChat => 'Продолжить в новом чате';
+
+  @override
+  String get compressionViaServer => 'Серверное сжатие OpenAI';
+
+  @override
+  String get compressionFollowChat => 'Как в чате';
+
+  @override
+  String get compressionAutoRules => 'Правила автоматического сжатия';
+
+  @override
+  String get compressionSummaryContent => 'Содержимое сводки';
+
+  @override
+  String compressionHttpSource(int status) {
+    return 'Сервис модели (HTTP $status)';
+  }
+
+  @override
+  String get compressionProviderSource => 'Сервис модели';
+
+  @override
+  String get compressionLocalSource => 'На этом устройстве';
+
+  @override
+  String get compressionNetworkSource => 'Соединение';
+
+  @override
+  String get compressionUnknownSource => 'Причина неизвестна';
+
+  @override
+  String get compressionHttpAuthFailed =>
+      'Ошибка аутентификации. Проверьте учётные данные модели.';
+
+  @override
+  String get compressionHttpDenied => 'Доступ запрещён.';
+
+  @override
+  String get compressionHttpUnavailable => 'Сервис временно недоступен.';
+
+  @override
+  String compressionPartsDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count части завершены',
+      many: '$count частей завершено',
+      few: '$count части завершены',
+      one: '$count часть завершена',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get compressionMethod => 'Способ сжатия';
+
+  @override
+  String get compressionTextSummary => 'Текстовая сводка';
+
+  @override
+  String get compressionBackgroundAndTools => 'Фон и инструменты';
+
+  @override
+  String get displaySettingsPageModelSelectorTitle => 'Выбор модели';
+
+  @override
+  String get displaySettingsPageModelSelectorTwoLineTitle =>
+      'Двухстрочные строки моделей';
+
+  @override
+  String get displaySettingsPageModelSelectorTwoLineSubtitle =>
+      'Название модели сверху, значки возможностей снизу. Удобно для длинных ID моделей через ретрансляторы и мультимодальных моделей.';
+
+  @override
+  String get displaySettingsPageModelSelectorRightRailTitle =>
+      'Указатель провайдеров справа';
+
+  @override
+  String get displaySettingsPageModelSelectorRightRailSubtitle =>
+      'Смахивайте вверх или вниз, чтобы перейти к группе. Удерживайте значок провайдера, чтобы открыть список его моделей.';
+
+  @override
+  String get displaySettingsPageModelSelectorAutoExpandTitle =>
+      'Разворачивать группы при нажатии';
+
+  @override
+  String get displaySettingsPageModelSelectorAutoExpandSubtitle =>
+      'Нажмите на индекс справа, чтобы развернуть группу. При скольжении группы остаются свёрнутыми.';
+
+  @override
+  String modelSelectSheetRailModelCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count модели',
+      many: '$count моделей',
+      few: '$count модели',
+      one: '$count модель',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get modelSelectSheetRailExpandedBadge => 'Развёрнуто';
+
+  @override
+  String get modelSelectSheetRailSemanticsLabel =>
+      'Быстрый указатель провайдеров';
+
+  @override
+  String get appControlTitle => 'Управление приложением';
+
+  @override
+  String get appControlSubtitle =>
+      'Разрешить ассистенту просматривать и изменять настройки Kelivo и узнавать о возможностях приложения.';
+
+  @override
+  String get appControlEnableAction => 'Включить';
+
+  @override
+  String get appControlEnableTitle => 'Включить управление приложением';
+
+  @override
+  String appControlEnableIntro(String name) {
+    return '$name сможет просматривать и изменять настройки Kelivo.';
+  }
+
+  @override
+  String get appControlDirectTitle => 'Выполняется сразу';
+
+  @override
+  String get appControlDirectBody =>
+      'Чтение журналов и настроек, добавление провайдеров, изменение промптов или мировых книг. У обратимых изменений в чате есть кнопка отмены.';
+
+  @override
+  String get appControlAskTitle => 'Сначала спросит';
+
+  @override
+  String get appControlAskBody =>
+      'Удаление, замена учётных данных, смена адресов, локальные команды MCP, запланированные задачи и массовые изменения требуют подтверждения.';
+
+  @override
+  String get appControlLimitsTitle => 'Вне его разрешений';
+
+  @override
+  String get appControlLimitsBody =>
+      'Чтение сохранённых учётных данных, выдача себе доступа к инструментам, а также резервное копирование и восстановление приложения недоступны.';
+
+  @override
+  String get appControlWebNotice =>
+      'Этот ассистент также может читать веб-содержимое. Содержимое страницы может повлиять на запрашиваемые им изменения.';
+
+  @override
+  String get appControlReadGroup => 'Просмотры';
+
+  @override
+  String get appControlFillKey => 'Введите API-ключ';
+
+  @override
+  String get appControlUndoChanged =>
+      'Объект или его ссылки изменились после этого шага.';
+
+  @override
+  String get appControlUndoUnavailable =>
+      'Этот шаг больше нельзя отменить здесь.';
+
+  @override
+  String get appControlImpact => 'Последствия';
+
+  @override
+  String appControlEffect(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'credential': 'Прежние учётные данные будут потеряны.',
+      'endpoint':
+          'Сохранённые учётные данные могут быть отправлены на новый адрес.',
+      'localCommand':
+          'При подключении этот процесс запустится на вашем устройстве.',
+      'schedule':
+          'Эта задача может выполняться и расходовать средства модели, пока вас нет.',
+      'bulk': 'Будет изменено несколько существующих записей.',
+      'delete': 'Удаление нельзя отменить.',
+      'overwrite': 'Содержимое существующего файла будет заменено.',
+      'currentConversation': 'Этот чат использует данного провайдера.',
+      'selected': 'Текущий выбор изменится.',
+      'other': '$kind',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String appControlConversationReferences(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count чата вернутся к моделям своих ассистентов.',
+      many: '$count чатов вернутся к моделям своих ассистентов.',
+      few: '$count чата вернутся к моделям своих ассистентов.',
+      one: 'Один чат вернётся к модели своего ассистента.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String appControlModelReference(String slot) {
+    return 'Выбор модели для «$slot» будет очищен.';
+  }
+
+  @override
+  String appControlAction(String action, String object, String target) {
+    String _temp0 = intl.Intl.selectLogic(action, {
+      'list': 'Список',
+      'show': 'Просмотр',
+      'help': 'Просмотр',
+      'add': 'Добавление',
+      'set': 'Изменение',
+      'remove': 'Удаление',
+      'enable': 'Включение',
+      'disable': 'Отключение',
+      'fetch': 'Получение',
+      'clear': 'Очистка',
+      'open': 'Открытие',
+      'assign': 'Назначение',
+      'choose': 'Выбор',
+      'import': 'Импорт',
+      'export': 'Экспорт',
+      'other': 'Просмотр',
+    });
+    return '$_temp0 $object $target';
+  }
+
+  @override
+  String get appControlFailed => 'Не выполнено';
+
+  @override
+  String appControlKeyState(String state) {
+    String _temp0 = intl.Intl.selectLogic(state, {
+      'set': 'Задан',
+      'other': 'Не задан',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get appControlEditConflict =>
+      'Эти настройки изменились, пока редактор был открыт. Откройте его снова, чтобы просмотреть текущие значения.';
+
+  @override
+  String get appControlUndoHistoryFailed =>
+      'Изменение отменено, но чат не смог сохранить обновлённое состояние этого шага.';
 }

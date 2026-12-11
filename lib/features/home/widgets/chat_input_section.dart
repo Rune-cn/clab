@@ -1,3 +1,4 @@
+import '../../../core/services/chat/context_compression_service.dart';
 import '../services/composer_document_route.dart';
 import 'package:Kelivo/features/chat/utils/prompt_injection_selection.dart';
 import 'dart:io';
@@ -96,6 +97,8 @@ class ChatInputSection extends StatelessWidget {
     this.onLongPressLearning,
     this.onClearContext,
     this.onCompressContext,
+    this.onQuickCompression,
+    this.onCustomCompress,
     this.onContextOperations,
     this.conversationId,
     this.sendButtonTooltip,
@@ -149,6 +152,9 @@ class ChatInputSection extends StatelessWidget {
   final VoidCallback? onLongPressLearning;
   final VoidCallback? onClearContext;
   final VoidCallback? onCompressContext;
+  final VoidCallback? onCustomCompress;
+  final Future<bool> Function(String id, CompressionNotice notice)?
+  onQuickCompression;
   final VoidCallback? onContextOperations;
   final String? conversationId;
 
@@ -303,6 +309,8 @@ class ChatInputSection extends StatelessWidget {
       showMoreButton: !isTablet,
       onClearContext: isTablet ? onClearContext : null,
       onCompressContext: isTablet ? onCompressContext : null,
+      onQuickCompression: onQuickCompression,
+      onCustomCompress: isTablet ? onCustomCompress : null,
       onContextOperations: isTablet ? onContextOperations : null,
       backgroundImageActive: backgroundImageActive,
       inputBackgroundOpacityLight: settings.chatInputBackgroundOpacityLight,

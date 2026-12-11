@@ -4,6 +4,8 @@ import '../../../models/message_part.dart';
 import '../../../models/message_part_snapshot.dart';
 import '../../../models/token_usage.dart';
 import '../../tools/generate_image_tool.dart';
+import '../../app_control/command.dart';
+import '../../workspace/workspace_tool_preview.dart';
 import '../generation/text_generation_result.dart';
 import 'stream_chunk.dart';
 import 'stream_text_buffer.dart';
@@ -117,6 +119,10 @@ class StreamChunkHandler {
     if (part is! ToolCallPart) return null;
     return jsonDecode(part.payloadJson) as Map<String, dynamic>;
   }
+
+  /// The opening of a call's streamed arguments, enough to read its leading
+  /// members before the call has ended. Empty once the call has a result.
+  String toolInputHead(String id) => _tools[id]?.inputHead ?? '';
 
   void _flushTools() {
     for (final id in _dirtyTools.toList(growable: false)) {
@@ -259,6 +265,7 @@ class StreamChunkHandler {
         );
       case ToolCallEnd(:final id):
         _upsertTool(id);
+        _tools[id]!.inputComplete = true;
         _flushTool(id);
       case ToolCallResult(:final id, :final output, :final metadata):
         _upsertTool(id, content: output ?? '', metadata: metadata);
@@ -482,6 +489,12 @@ class StreamChunkHandler {
     if (inputDelta.isNotEmpty) {
       buffer.input.add(inputDelta);
       buffer.inputDirty = true;
+      final room = _ToolBuffer.inputHeadLimit - buffer.inputHead.length;
+      if (room > 0) {
+        buffer.inputHead += inputDelta.length <= room
+            ? inputDelta
+            : inputDelta.substring(0, room);
+      }
     }
     // A decoder that never saw the call reports no arguments; empty ones are
     // no news either, and would erase the input already streamed for it.
@@ -507,14 +520,26 @@ class StreamChunkHandler {
     if (!_dirtyTools.remove(id)) return;
     final buffer = _tools[id]!;
     if (buffer.inputDirty) {
-      buffer.decodedInput = _tryDecode(buffer.input.value);
-      buffer.inputDirty = false;
+      if (buffer.name == 'kelivo' &&
+          !buffer.inputComplete &&
+          buffer.content == null) {
+        // Checkpoints need only the title and command. The optional input may
+        // contain a long book; join and decode it once at the protocol boundary.
+        buffer.decodedInput =
+            workspaceToolPreviewArguments('kelivo', buffer.inputHead) ??
+            const {};
+      } else {
+        buffer.decodedInput = _tryDecode(buffer.input.value);
+        buffer.inputDirty = false;
+      }
     }
 
     final body = jsonEncode(<String, dynamic>{
       'id': id,
       'name': buffer.name,
-      'arguments': buffer.arguments ?? buffer.decodedInput,
+      'arguments': buffer.name == 'kelivo'
+          ? AppCommand.publicArguments(buffer.arguments ?? buffer.decodedInput)
+          : buffer.arguments ?? buffer.decodedInput,
       'content': buffer.content,
       'server': buffer.server,
     });
@@ -653,8 +678,11 @@ class StreamChunkHandler {
 
 class _ToolBuffer {
   String name = '';
+  static const inputHeadLimit = 4096;
   final StreamTextBuffer input = StreamTextBuffer();
+  String inputHead = '';
   bool inputDirty = false;
+  bool inputComplete = false;
   Object decodedInput = const <String, dynamic>{};
   Object? arguments;
   Object? content;
@@ -665,6 +693,7 @@ class _ToolBuffer {
 
   void release() {
     input.value = '';
+    inputHead = '';
     inputDirty = false;
     decodedInput = const <String, dynamic>{};
     arguments = null;

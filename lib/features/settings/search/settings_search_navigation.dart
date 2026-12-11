@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../assistant/pages/assistant_settings_page.dart';
 import '../../backup/pages/backup_page.dart';
+import '../../chat/widgets/compression_settings_page.dart';
 import '../../instruction_injection/pages/instruction_injection_page.dart';
 import '../../mcp/pages/mcp_page.dart';
 import '../../model/pages/default_model_page.dart';
@@ -49,6 +50,8 @@ Future<void> openMobileSettingsSearchResult(
     SettingsSearchDestination.behavior => const BehaviorStartupSettingsPage(),
     SettingsSearchDestination.image => const ImageSettingsPage(),
     SettingsSearchDestination.messageStyle => const MessageStyleSettingsPage(),
+    SettingsSearchDestination.modelSelector =>
+      const ModelSelectorSettingsPage(),
     SettingsSearchDestination.autoRetry => const AutoRetryPage(),
     SettingsSearchDestination.haptics => const HapticsSettingsPage(),
     SettingsSearchDestination.background =>
@@ -57,6 +60,7 @@ Future<void> openMobileSettingsSearchResult(
     SettingsSearchDestination.phoneControl => const PhoneControlSettingsPage(),
     SettingsSearchDestination.providers => const ProvidersPage(),
     SettingsSearchDestination.defaultModel => const DefaultModelPage(),
+    SettingsSearchDestination.compression => const CompressionSettingsPage(),
     SettingsSearchDestination.search => const SearchServicesPage(),
     SettingsSearchDestination.tts => const TtsServicesPage(),
     SettingsSearchDestination.mcp => const McpPage(),

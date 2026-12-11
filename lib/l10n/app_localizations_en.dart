@@ -10611,7 +10611,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get workspaceToolTimeout => 'timeout';
 
   @override
-  String get workspaceToolCancelled => 'cancelled';
+  String get workspaceToolCancelled => 'stopped';
 
   @override
   String get workspaceToolInterrupted => 'interrupted';
@@ -10699,10 +10699,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get workspaceToolTitleListDir => 'List directory';
 
   @override
-  String get workspaceToolTitleGlob => 'Glob';
+  String get workspaceToolTitleGlob => 'Find files';
 
   @override
-  String get workspaceToolTitleGrep => 'Grep';
+  String get workspaceToolTitleGrep => 'Search in files';
 
   @override
   String workspaceToolCount(int count) {
@@ -10716,12 +10716,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String workspaceToolDurationMs(int ms) {
-    return '${ms}ms';
+    return '$ms ms';
   }
 
   @override
   String workspaceToolDurationSec(String sec) {
-    return '${sec}s';
+    return '$sec s';
   }
 
   @override
@@ -11546,7 +11546,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String workspaceToolExitCode(int code) {
-    return 'exit $code';
+    return 'exit code $code';
   }
 
   @override
@@ -15489,7 +15489,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get toolPermissionFullAccessDesc =>
-      'Lets this conversation access files on this device, run commands, and use enabled online tools without asking each time.';
+      'Lets this conversation access device files, run commands, use enabled online tools, and change settings through enabled app control without asking each time.';
 
   @override
   String get compressStaleSnack =>
@@ -15530,7 +15530,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get toolPermissionFullAccessDescMobile =>
-      'Lets this conversation run tools automatically inside the sandbox and authorized folders, without asking each time.';
+      'Lets this conversation use sandbox and authorized-folder tools and change settings through enabled app control without asking each time.';
 
   @override
   String get compressTaskAdjustRetry => 'Adjust options and retry';
@@ -16451,7 +16451,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get imageContextAutomaticDescription =>
-      'Keep your attachments longer and set aside older tool images.';
+      'Set aside older images when the count or image budget is exceeded. Your uploads have priority.';
 
   @override
   String get imageContextActionsHint =>
@@ -16501,16 +16501,29 @@ class AppLocalizationsEn extends AppLocalizations {
       'Review compressions and clears, and undo them if needed.';
 
   @override
-  String get contextOperationsEmpty => 'No compressions or clears yet.';
+  String get contextOperationsEmpty => 'No records yet';
 
   @override
   String contextOperationsStored(int count) {
-    return 'Saved chat: $count messages';
+    return '$count saved';
   }
 
   @override
   String contextOperationsEffective(int summaries, int messages) {
-    return 'The next send will include $summaries summaries and $messages original messages.';
+    String _temp0 = intl.Intl.pluralLogic(
+      summaries,
+      locale: localeName,
+      other: '$summaries summaries + ',
+      one: '1 summary + ',
+      zero: '',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      messages,
+      locale: localeName,
+      other: '$messages original messages',
+      one: '1 original message',
+    );
+    return 'Next send · $_temp0$_temp1';
   }
 
   @override
@@ -16620,11 +16633,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get compressionMore => 'More settings';
 
   @override
-  String get compressionFocus => 'What to keep in focus this time';
+  String get compressionFocus => 'Summary focus (optional)';
 
   @override
-  String get compressionFocusHint =>
-      'Optional: key decisions, progress or character details';
+  String get compressionFocusHint => 'For example, decisions and open tasks';
 
   @override
   String get compressionForConversation => 'For this conversation';
@@ -16646,7 +16658,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get compressionAutoOff => 'Off';
 
   @override
-  String get compressionAutoNotify => 'Notify only';
+  String get compressionAutoNotify => 'Ask';
 
   @override
   String get compressionAutoOn => 'Automatic';
@@ -16675,7 +16687,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get compressionWindow => 'Auto compression planning window';
 
   @override
-  String get compressionReference => 'Use background references';
+  String get compressionReference => 'Use system prompt, world book and memory';
 
   @override
   String get compressionReferenceHint =>
@@ -16683,7 +16695,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get compressionInstructionInjections =>
-      'Use instruction injections as references';
+      'Include instruction injections';
 
   @override
   String get compressionInstructionInjectionsHint =>
@@ -16691,21 +16703,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get compressionToolReferences =>
-      'Keep only references to tool results already read';
+      'Use references for read tool results';
 
   @override
   String get compressionToolReferencesHint =>
       'Only applies when tools are available. The latest unread results are kept in full. Results already read are kept as references — you can look them up, but not edit them.';
 
   @override
-  String get compressionSummaryScan =>
-      'Also match world-book keywords against the summary';
+  String get compressionSummaryScan => 'Match world book keywords in summaries';
 
   @override
   String get compressionChatModel => 'Follow the current chat model';
 
   @override
-  String get compressionManageTemplates => 'Manage templates & recipes';
+  String get compressionManageTemplates => 'Manage templates';
 
   @override
   String get compressionLocalPreview => 'Preview request · no model call';
@@ -16723,7 +16734,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String compressionRange(int count, int turns) {
-    return 'Summarize $count messages · keep $turns user turns verbatim';
+    String _temp0 = intl.Intl.pluralLogic(
+      turns,
+      locale: localeName,
+      other: ' · keep the last $turns turns',
+      one: ' · keep the last turn',
+      zero: '',
+    );
+    return 'Summarize $count messages$_temp0';
   }
 
   @override
@@ -17002,7 +17020,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get compressionSaveRecipeAction => 'Save recipe';
 
   @override
-  String get compressionManualRange => 'Scope for this compression';
+  String get compressionManualRange => 'History range';
 
   @override
   String get compressionScopeKeepHint =>
@@ -17058,7 +17076,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get requestBudgetRetentionHelp =>
-      'Raising these limits does not increase automatic history image retention. Pin images to keep them. Larger budgets can increase device memory use.';
+      'Automatic image management uses these limits and any image count you set in Image context. Larger budgets can increase device memory use.';
 
   @override
   String get requestBudgetInvalid =>
@@ -17856,8 +17874,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get storageAttachmentDetailsTitle => 'File info';
 
   @override
-  String get compressionCarryTitle =>
-      'Also send your earlier messages as written';
+  String get compressionCarryTitle => 'Keep my messages verbatim';
 
   @override
   String get compressionCarryHint =>
@@ -18547,8 +18564,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get creationAddReference => 'Add reference image';
 
   @override
-  String get creationReferenceTooLarge =>
-      'Reference images must total 20 MB or less.';
+  String creationReferenceTooLarge(Object limit) {
+    return 'Each reference image must be $limit MiB or smaller.';
+  }
 
   @override
   String get creationImageUse => 'Image use';
@@ -20529,4 +20547,431 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get pluginsHostServerBody =>
       'Enable the @clab/node-host server in MCP settings so JS plugins can run.';
+
+  @override
+  String get sideDrawerCopySucceeded => 'Conversation copy created';
+
+  @override
+  String get sideDrawerCopyFailed =>
+      'Couldn’t create a copy of this conversation';
+
+  @override
+  String get titleModelAutoTiming => 'When to generate titles';
+
+  @override
+  String get titleModelAfterFirstMessage => 'After first message';
+
+  @override
+  String get titleModelAfterFirstReply => 'After first reply';
+
+  @override
+  String get providerSponsorX6AiDescription =>
+      'One API key for Claude, GPT, Gemini, DeepSeek, Grok and more, fully OpenAI-compatible. Plans start at just \$5 a month, about 1 RMB a day. Clients for Windows, Mac, Android, iPhone, and HarmonyOS — zero setup, works out of the box, beginner-friendly. Sign up and get 20% off your first top-up.';
+
+  @override
+  String workspaceToolStepRead(String name) {
+    return 'Read $name';
+  }
+
+  @override
+  String workspaceToolStepView(String name) {
+    return 'View $name';
+  }
+
+  @override
+  String workspaceToolStepWrite(String name) {
+    return 'Write $name';
+  }
+
+  @override
+  String workspaceToolStepEdit(String name) {
+    return 'Edit $name';
+  }
+
+  @override
+  String workspaceToolStepList(String path) {
+    return 'List $path';
+  }
+
+  @override
+  String workspaceToolStepGlob(String pattern) {
+    return 'Find $pattern';
+  }
+
+  @override
+  String workspaceToolStepGrep(String pattern) {
+    return 'Search “$pattern”';
+  }
+
+  @override
+  String get workspaceToolGroupTitle => 'View files';
+
+  @override
+  String workspaceToolGroupSteps(int count) {
+    return '$count steps';
+  }
+
+  @override
+  String get workspaceToolStop => 'Stop this command';
+
+  @override
+  String get workspaceToolWaitingOutput => 'Waiting for output…';
+
+  @override
+  String workspaceToolShowHiddenLines(int count) {
+    return 'Show $count hidden lines';
+  }
+
+  @override
+  String get workspaceToolApprovalMore => 'More options';
+
+  @override
+  String workspaceToolDurationMin(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String workspaceToolDurationMinSec(int minutes, int seconds) {
+    return '$minutes min $seconds s';
+  }
+
+  @override
+  String get browserCopyImageAddress => 'Copy image address';
+
+  @override
+  String get imageContextHistoryLimit => 'History image limit';
+
+  @override
+  String get imageContextBudgetOnly => 'Use image budget only';
+
+  @override
+  String get requestBudgetUnlimited => 'No limit';
+
+  @override
+  String get worldBookGroupOrder => 'Reorder groups';
+
+  @override
+  String get tokenUsageConversationCost => 'Conversation total';
+
+  @override
+  String get tokenUsagePricedConversationCost =>
+      'Conversation total (priced only)';
+
+  @override
+  String get tokenUsageShowConversationCost =>
+      'Show conversation cost in usage details';
+
+  @override
+  String get compressionSettingsTitle => 'Context compression';
+
+  @override
+  String get compressionQuickAction => 'Compress now';
+
+  @override
+  String get compressionCustomAction => 'Custom compression';
+
+  @override
+  String get compressionEnableGlobal => 'Enable auto-compression globally';
+
+  @override
+  String get compressionDisableChat => 'Stop asking in this chat';
+
+  @override
+  String get compressionCompressAndSend => 'Compress and send';
+
+  @override
+  String get compressionConfirmMultiple =>
+      'Ask before using multiple summary requests';
+
+  @override
+  String compressionMultipleNotice(int count, String tokens) {
+    return 'Compression may take about $count requests and read $tokens tokens.';
+  }
+
+  @override
+  String get compressionAlwaysAllow => 'Always allow multiple requests';
+
+  @override
+  String get compressionOverflowNotice =>
+      'This request exceeded the model’s context limit.';
+
+  @override
+  String get compressionLearnedWindow => 'Reported by the service';
+
+  @override
+  String get compressionProviderWindow =>
+      'Default context window for unknown models';
+
+  @override
+  String get compressionProviderWindowHint => 'Tokens, optional';
+
+  @override
+  String compressionTriggerPoint(String tokens) {
+    return 'Compression starts at about $tokens input tokens.';
+  }
+
+  @override
+  String compressionProgressAvailable(int count) {
+    return '$count parts saved. Resume to continue.';
+  }
+
+  @override
+  String get compressionTruncated =>
+      'The model stopped before finishing the summary.';
+
+  @override
+  String get compressionModelRefused =>
+      'The model declined to summarize this content.';
+
+  @override
+  String get compressionThisChatAuto => 'Auto-compress this chat';
+
+  @override
+  String get compressionCustomize => 'Customize';
+
+  @override
+  String get compressionSources => 'Source messages and attachments';
+
+  @override
+  String get compressionContinueInNewChat => 'Continue in a new chat';
+
+  @override
+  String get compressionViaServer => 'OpenAI server compaction';
+
+  @override
+  String get compressionFollowChat => 'Use chat model';
+
+  @override
+  String get compressionAutoRules => 'Automatic compression rules';
+
+  @override
+  String get compressionSummaryContent => 'Summary content';
+
+  @override
+  String compressionHttpSource(int status) {
+    return 'Model service (HTTP $status)';
+  }
+
+  @override
+  String get compressionProviderSource => 'Model service';
+
+  @override
+  String get compressionLocalSource => 'On this device';
+
+  @override
+  String get compressionNetworkSource => 'Connection';
+
+  @override
+  String get compressionUnknownSource => 'Cause unknown';
+
+  @override
+  String get compressionHttpAuthFailed =>
+      'Authentication failed. Check the model credentials.';
+
+  @override
+  String get compressionHttpDenied => 'Access denied.';
+
+  @override
+  String get compressionHttpUnavailable => 'Service temporarily unavailable.';
+
+  @override
+  String compressionPartsDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count parts complete',
+      one: '1 part complete',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get compressionMethod => 'Compression method';
+
+  @override
+  String get compressionTextSummary => 'Text summary';
+
+  @override
+  String get compressionBackgroundAndTools => 'Background and tools';
+
+  @override
+  String get displaySettingsPageModelSelectorTitle => 'Model Selector';
+
+  @override
+  String get displaySettingsPageModelSelectorTwoLineTitle =>
+      'Two-Line Model Rows';
+
+  @override
+  String get displaySettingsPageModelSelectorTwoLineSubtitle =>
+      'Show the model name on top and capability badges below. Helpful for long relay model IDs and multimodal models.';
+
+  @override
+  String get displaySettingsPageModelSelectorRightRailTitle =>
+      'Right-Side Provider Index';
+
+  @override
+  String get displaySettingsPageModelSelectorRightRailSubtitle =>
+      'Slide up or down to jump to a group. Hold a provider icon still to open its model list.';
+
+  @override
+  String get displaySettingsPageModelSelectorAutoExpandTitle =>
+      'Expand Groups on Tap';
+
+  @override
+  String get displaySettingsPageModelSelectorAutoExpandSubtitle =>
+      'Tap the right-side index to expand a group. Sliding keeps groups folded.';
+
+  @override
+  String modelSelectSheetRailModelCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count models',
+      one: '1 model',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get modelSelectSheetRailExpandedBadge => 'Expanded';
+
+  @override
+  String get modelSelectSheetRailSemanticsLabel => 'Provider quick index';
+
+  @override
+  String get appControlTitle => 'App control';
+
+  @override
+  String get appControlSubtitle =>
+      'Let this assistant manage Kelivo settings and look up app capabilities.';
+
+  @override
+  String get appControlEnableAction => 'Enable';
+
+  @override
+  String get appControlEnableTitle => 'Enable app control';
+
+  @override
+  String appControlEnableIntro(String name) {
+    return '$name will be able to view and change Kelivo settings.';
+  }
+
+  @override
+  String get appControlDirectTitle => 'Runs directly';
+
+  @override
+  String get appControlDirectBody =>
+      'Read logs and settings, add providers, and edit prompts or world books. Reversible changes have an Undo button.';
+
+  @override
+  String get appControlAskTitle => 'Asks first';
+
+  @override
+  String get appControlAskBody =>
+      'Deletes, replacing credentials, changing endpoints, local MCP commands, scheduled tasks, and bulk edits ask for approval.';
+
+  @override
+  String get appControlLimitsTitle => 'Outside its permissions';
+
+  @override
+  String get appControlLimitsBody =>
+      'Reading saved credentials, granting tool access, and backing up or restoring the app are unavailable.';
+
+  @override
+  String get appControlWebNotice =>
+      'This assistant can also read web content. A page could influence the changes it requests.';
+
+  @override
+  String get appControlReadGroup => 'Lookups';
+
+  @override
+  String get appControlFillKey => 'Enter API key';
+
+  @override
+  String get appControlUndoChanged =>
+      'The object or its references have changed since this step.';
+
+  @override
+  String get appControlUndoUnavailable =>
+      'This step can no longer be undone here.';
+
+  @override
+  String get appControlImpact => 'Impact';
+
+  @override
+  String appControlEffect(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'credential': 'The previous credential will be lost.',
+      'endpoint': 'Saved credentials may be sent to the new endpoint.',
+      'localCommand': 'Connecting starts this process on your device.',
+      'schedule': 'This task can run and use model credits while you are away.',
+      'bulk': 'Multiple existing entries will be updated.',
+      'delete': 'Deletion cannot be undone.',
+      'overwrite': 'Existing file contents will be replaced.',
+      'currentConversation': 'This conversation is using the provider.',
+      'selected': 'The current selection will change.',
+      'other': '$kind',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String appControlConversationReferences(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count conversations will switch back to their assistants’ models.',
+      one: 'One conversation will switch back to its assistant’s model.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String appControlModelReference(String slot) {
+    return 'The $slot model selection will be cleared.';
+  }
+
+  @override
+  String appControlAction(String action, String object, String target) {
+    String _temp0 = intl.Intl.selectLogic(action, {
+      'list': 'List',
+      'show': 'View',
+      'help': 'Look up',
+      'add': 'Add',
+      'set': 'Update',
+      'remove': 'Delete',
+      'enable': 'Enable',
+      'disable': 'Disable',
+      'fetch': 'Fetch',
+      'clear': 'Clear',
+      'open': 'Open',
+      'assign': 'Assign',
+      'choose': 'Select',
+      'import': 'Import',
+      'export': 'Export',
+      'other': 'View',
+    });
+    return '$_temp0 $object $target';
+  }
+
+  @override
+  String get appControlFailed => 'Not executed';
+
+  @override
+  String appControlKeyState(String state) {
+    String _temp0 = intl.Intl.selectLogic(state, {
+      'set': 'Set',
+      'other': 'Not set',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get appControlEditConflict =>
+      'These settings changed while the editor was open. Reopen it to review the current values.';
+
+  @override
+  String get appControlUndoHistoryFailed =>
+      'The change was undone, but the chat could not save the updated step.';
 }

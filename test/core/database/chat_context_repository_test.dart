@@ -563,7 +563,7 @@ void main() {
       expect(images.map((im) => im.uri), [large, small, small, small]);
       expect(images.map((im) => im.partOrdinal), [1, 0, 1, 2]);
       final request = RequestImageContext(
-        settings: const ImageContextSettings(),
+        settings: const ImageContextSettings(automatic: true),
         images: images,
         latestUserId: original.id,
         userTurns: RequestImageContext.userTurnsFor(history),
@@ -574,7 +574,7 @@ void main() {
       final window = await repo.getEffectiveContextMessages('chat', limit: 1);
       expect(window.map((m) => m.id), [tools.id]);
       final restored = RequestImageContext(
-        settings: const ImageContextSettings(),
+        settings: const ImageContextSettings(automatic: true),
         images: await RequestImageContext.collectHistory(
           await repo.readImageContextHistory(
             'chat',
@@ -614,7 +614,8 @@ void main() {
         },
       ]);
       final settings = ImageContextSettings(
-        automatic: false,
+        automatic: true,
+        historyImageLimit: 35,
         allowRecall: true,
         pinned: {originalKey, const ContextImageIdentity('u3', 'part:0').key},
       );
@@ -629,7 +630,8 @@ void main() {
       ))!;
       final forkMessages = (await repo.readContextSnapshot(fork.id)).messages;
       final forkSettings = await repo.readImageContextSettings(fork.id);
-      expect(forkSettings.automatic, isFalse);
+      expect(forkSettings.automatic, isTrue);
+      expect(forkSettings.historyImageLimit, 35);
       expect(forkSettings.allowRecall, isTrue);
       expect(forkSettings.pinned, {
         ContextImageIdentity(forkMessages.first.id, 'part:1').key,
@@ -666,7 +668,8 @@ void main() {
         final importedSettings = await target.readImageContextSettings(
           importedId,
         );
-        expect(importedSettings.automatic, isFalse);
+        expect(importedSettings.automatic, isTrue);
+        expect(importedSettings.historyImageLimit, 35);
         expect(importedSettings.allowRecall, isTrue);
         expect(importedSettings.pinned, {
           ContextImageIdentity(importedMessages.first.id, 'part:1').key,
@@ -697,7 +700,7 @@ void main() {
         );
         expect(
           (await target.readImageContextSettings(importedId)).automatic,
-          isTrue,
+          isFalse,
         );
         expect(
           (await target.readImageContextSettings(importedId)).allowRecall,

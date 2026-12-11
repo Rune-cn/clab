@@ -14,6 +14,7 @@ import 'package:Kelivo/core/models/provider_oauth.dart';
 import 'package:Kelivo/core/models/media_creation.dart';
 import 'package:Kelivo/features/model/pages/model_spec_edit_page.dart';
 import 'package:Kelivo/features/model/widgets/model_select_sheet.dart';
+import 'package:Kelivo/features/provider/pages/provider_detail_page.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
 import 'package:Kelivo/shared/widgets/ios_tactile.dart';
 import 'package:Kelivo/shared/widgets/model_tag_wrap.dart';
@@ -65,6 +66,33 @@ Future<SettingsProvider> _settingsWithOnlyTestProviders(
       await settings.removeProviderConfig(key);
     }
   }
+  return settings;
+}
+
+Future<SettingsProvider> _settingsForRail(int count) async {
+  SharedPreferences.setMockInitialValues({});
+  final settings = SettingsProvider(createBusinessTestPreferences());
+  await settings.loaded;
+  for (final key in {
+    ...settings.providersOrder,
+    ...settings.providerConfigs.keys,
+  }) {
+    await settings.setProviderConfig(
+      key,
+      settings.getProviderConfig(key).copyWith(enabled: false),
+    );
+  }
+  final keys = List.generate(count, (i) => 'p-$i');
+  for (final (i, key) in keys.indexed) {
+    await settings.setProviderConfig(
+      key,
+      _providerConfig(key, 'Provider $i', ['$key-m0', '$key-m1']),
+    );
+  }
+  await settings.setProvidersOrder(keys);
+  await settings.setCurrentModel('p-0', 'p-0-m0');
+  await settings.setMobileModelSelectorRightRail(true);
+  await settings.setMobileModelSelectorTwoLine(true);
   return settings;
 }
 
@@ -163,6 +191,13 @@ bool _providerTabSelected(WidgetTester tester, String providerKey) {
 }
 
 Finder get _modelList => find.byKey(const ValueKey('model-selector-scroll'));
+
+Future<void> _reopenModelSelector(WidgetTester tester) async {
+  Navigator.of(tester.element(_modelList)).pop();
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('open-model-selector')));
+  await tester.pumpAndSettle();
+}
 
 class _CountingTextScaler extends TextScaler {
   const _CountingTextScaler(this.onScale);
@@ -829,7 +864,7 @@ void main() {
     variant: TargetPlatformVariant.only(TargetPlatform.iOS),
   );
 
-  testWidgets('mobile dock opens a collapsed provider and reveals its models', (
+  testWidgets('mobile dock temporarily reveals a collapsed provider', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -848,6 +883,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('provider-4-model-00').hitTestable(), findsOneWidget);
     expect(_providerTabSelected(tester, 'provider-4'), isTrue);
+    // Saving another group must not also save the temporary dock expansion.
+    final next = find.byKey(const ValueKey('model-section-provider-5'));
+    await tester.ensureVisible(next);
+    await tester.tap(next);
+    await tester.pumpAndSettle();
+    await _reopenModelSelector(tester);
+    expect(find.text('provider-4-model-00'), findsNothing);
+    expect(find.text('provider-5-model-00'), findsOneWidget);
     await _dismissModelSelector(tester);
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
@@ -860,6 +903,9 @@ void main() {
       try {
         final settings = await _settingsWithProviders(tester);
         await settings.setCurrentModel('provider-6', 'provider-6-model-02');
+        await settings.setModelSelectorGroupsCollapsed([
+          'provider-6',
+        ], collapsed: true);
         await _pumpModelSelector(
           tester,
           settings: settings,
@@ -1365,6 +1411,76 @@ void main() {
   }
 
   for (final platform in [TargetPlatform.iOS, TargetPlatform.macOS]) {
+    testWidgets('only manual folds survive reopening on $platform', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = platform == TargetPlatform.iOS
+          ? const Size(390, 844)
+          : const Size(1100, 800);
+      addTearDown(tester.view.reset);
+      final settings = await _settingsWithOnlyTestProviders(tester);
+      await settings.togglePinModel('provider-0', 'provider-0-model-01');
+      await _pumpModelSelector(tester, settings: settings);
+      final first = find.byKey(const ValueKey('model-section-provider-0'));
+      final favorites = find.byKey(const ValueKey('model-section-favorites'));
+      final model = find.text('provider-0-model-00');
+      final favorite = find.text('provider-0-model-01 | Provider 0 Long Name');
+      final otherModel = find.text('provider-1-model-00');
+      final search = find.byType(EditableText);
+      try {
+        expect(favorite, findsOneWidget);
+        await tester.tap(favorites);
+        await tester.pumpAndSettle();
+        await tester.tap(first);
+        await tester.pumpAndSettle();
+        await _reopenModelSelector(tester);
+        expect(favorite, findsNothing);
+        expect(model, findsNothing);
+        expect(otherModel.hitTestable(), findsOneWidget);
+
+        await tester.enterText(search, 'provider-');
+        await tester.pumpAndSettle();
+        expect(model, findsOneWidget);
+        await tester.tap(find.byTooltip('Collapse all groups'));
+        await tester.pumpAndSettle();
+        expect(otherModel, findsNothing);
+        await tester.enterText(search, '');
+        await tester.pumpAndSettle();
+        expect(model, findsNothing);
+        expect(otherModel.hitTestable(), findsOneWidget);
+
+        await tester.tap(find.byKey(const ValueKey('model-filter-favorites')));
+        await tester.pumpAndSettle();
+        expect(find.text('provider-0-model-01'), findsOneWidget);
+        await tester.tap(first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Expand all groups'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('model-filter-all')));
+        await tester.pumpAndSettle();
+        expect(model, findsNothing);
+        expect(favorite, findsNothing);
+
+        await tester.tap(first);
+        await tester.pumpAndSettle();
+        await _reopenModelSelector(tester);
+        expect(model.hitTestable(), findsOneWidget);
+        expect(favorite, findsNothing);
+        await tester.tap(find.byTooltip('Collapse all groups'));
+        await tester.pumpAndSettle();
+        await _reopenModelSelector(tester);
+        await tester.tap(find.byTooltip('Expand all groups'));
+        await tester.pumpAndSettle();
+        await _reopenModelSelector(tester);
+        expect(model.hitTestable(), findsOneWidget);
+        expect(favorite, findsOneWidget);
+      } finally {
+        Navigator.of(tester.element(_modelList)).pop();
+        await tester.pumpAndSettle();
+      }
+    }, variant: TargetPlatformVariant.only(platform));
+
     testWidgets('single and bulk folds animate and can reverse on $platform', (
       tester,
     ) async {
@@ -1721,4 +1837,346 @@ void main() {
       tester.view.resetDevicePixelRatio();
     }
   }, timeout: const Timeout(Duration(seconds: 20)));
+
+  testWidgets(
+    'mobile two-line layout places badges below long relay names and centers row',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+
+      SharedPreferences.setMockInitialValues({});
+      final settings = SettingsProvider(createBusinessTestPreferences());
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+      const longName = '[官逆·0.3x] google/gemini-3.1-pro-preview-05-06';
+      await settings.setProviderConfig(
+        'relay',
+        ProviderConfig(
+          id: 'relay',
+          enabled: true,
+          name: 'NewAPI',
+          apiKey: '',
+          baseUrl: '',
+          providerType: ProviderKind.openai,
+          models: const ['relay-gemini'],
+          modelOverrides: const {
+            'relay-gemini': {
+              'name': longName,
+              'type': 'chat',
+              'input': ['text', 'image', 'audio', 'video', 'pdf'],
+              'output': ['text', 'image'],
+              'abilities': ['tool', 'reasoning'],
+              'contextWindow': 1000000,
+            },
+          },
+        ),
+      );
+      await settings.setProvidersOrder(const ['relay']);
+      await settings.togglePinModel('relay', 'relay-gemini');
+      await settings.setCurrentModel('relay', 'relay-gemini');
+      await settings.setMobileModelSelectorTwoLine(true);
+
+      await _pumpModelSelector(tester, settings: settings);
+      await tester.pumpAndSettle();
+
+      // Name appears in both Favorites and NewAPI, without inline "| NewAPI".
+      expect(find.textContaining(' | NewAPI'), findsNothing);
+      expect(find.text('· NewAPI'), findsOneWidget);
+
+      final nameFinder = find.text(longName).first;
+      final ctxFinder = find.text('1M').first;
+      // Capability capsules sit below the model name on line 2.
+      expect(
+        tester.getTopLeft(ctxFinder).dy,
+        greaterThan(tester.getBottomLeft(nameFinder).dy - 1),
+      );
+      // Row gives the name wide room instead of crushing it to ~112px.
+      expect(tester.getSize(nameFinder).width, greaterThan(220));
+
+      // Give the badges a quarter pixel less than their natural one-line width.
+      // Flutter Wrap uses the same fractional boundary as the sliver extent.
+      await settings.setMobileModelSelectorRightRail(true);
+      tester.view.physicalSize = const Size(480, 844);
+      await tester.pumpAndSettle();
+      final wrap = tester.renderObject<RenderWrap>(
+        find
+            .descendant(
+              of: find.byType(ModelCapsulesRow).first,
+              matching: find.byType(Wrap),
+            )
+            .first,
+      );
+      final children = wrap.getChildrenAsList();
+      final natural =
+          children.fold<double>(0, (width, child) => width + child.size.width) +
+          (children.length - 1) * wrap.spacing;
+      tester.view.physicalSize = Size(
+        480 + natural - .25 - wrap.constraints.maxWidth,
+        844,
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      await _dismissModelSelector(tester);
+    },
+  );
+
+  testWidgets(
+    'scrubbing preserves collapsed groups even when tapping the rail can expand them',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final settings = await _settingsForRail(22);
+      await settings.setMobileModelSelectorAutoExpand(true);
+      await settings.setModelSelectorGroupsCollapsed(
+        settings.providersOrder,
+        collapsed: true,
+      );
+
+      await _pumpModelSelector(tester, settings: settings);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('model-selector-bottom-tabs')),
+        findsNothing,
+      );
+      final rail = find.byKey(const ValueKey('model-selector-rail'));
+      expect(rail, findsOneWidget);
+
+      // Drag vertically from near top of the overflowing 22-provider rail down to bottom.
+      final railRect = tester.getRect(rail);
+      final gesture = await tester.startGesture(
+        Offset(railRect.center.dx, railRect.top + 24),
+      );
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(find.text('p-0-m0'), findsNothing);
+      await gesture.moveTo(Offset(railRect.center.dx, railRect.center.dy));
+      await tester.pump();
+      // Pausing mid-drag must not convert the gesture into a long press.
+      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 100));
+      expect(find.byType(ProviderDetailPage), findsNothing);
+      final scroll = tester.widget<CustomScrollView>(_modelList).controller!;
+      final middleOffset = scroll.offset;
+      expect(middleOffset, greaterThan(0));
+      final modelNames = find.textContaining(RegExp(r'^p-\d+-m\d+$'));
+      expect(modelNames, findsNothing);
+      await gesture.moveTo(Offset(railRect.center.dx, railRect.bottom - 20));
+      await tester.pump();
+
+      // Callout appears while scrubbing and lands on the final provider.
+      final callout = find.byKey(const ValueKey('model-selector-rail-callout'));
+      expect(callout, findsOneWidget);
+      final calloutTexts = tester
+          .widgetList<Text>(
+            find.descendant(of: callout, matching: find.byType(Text)),
+          )
+          .map((t) => t.data)
+          .toList();
+      expect(calloutTexts, contains('Provider 21'), reason: '$calloutTexts');
+      expect(calloutTexts, contains('22/22'), reason: '$calloutTexts');
+      expect(calloutTexts, isNot(contains('Expanded')));
+
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(scroll.offset, greaterThan(middleOffset));
+      expect(settings.collapsedModelSelectorGroups, contains('p-21'));
+
+      // Releasing must keep the callout at its vertical position while fading
+      // out rather than jumping to the vertical center.
+      final calloutTopBeforeRelease = tester.getTopLeft(callout).dy;
+      await gesture.up();
+      await tester.pump(const Duration(milliseconds: 260));
+      expect(
+        tester.getTopLeft(callout).dy,
+        closeTo(calloutTopBeforeRelease, 0.5),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('model-section-p-21')).hitTestable(),
+        findsOneWidget,
+      );
+      expect(modelNames, findsNothing);
+
+      // With tap-to-expand enabled only the confirmed tap reveals the last group.
+      final tap = await tester.startGesture(
+        tester.getCenter(
+          find.byKey(const ValueKey('model-selector-rail-stop-p-21')),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(modelNames, findsNothing);
+      await tap.up();
+      await tester.pumpAndSettle();
+      expect(find.text('p-21-m0').hitTestable(), findsOneWidget);
+      expect(settings.collapsedModelSelectorGroups, contains('p-21'));
+
+      await _dismissModelSelector(tester);
+    },
+  );
+
+  testWidgets(
+    'holding a stationary rail icon opens that provider before release',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      final settings = await _settingsForRail(3);
+      await settings.togglePinModel('p-0', 'p-0-m0');
+      await settings.setModelSelectorGroupsCollapsed(['p-2'], collapsed: true);
+      await settings.setMobileModelSelectorAutoExpand(true);
+      await _pumpModelSelector(tester, settings: settings);
+      await tester.pumpAndSettle();
+
+      final favorites = find.byKey(
+        const ValueKey('model-selector-rail-stop-favorites'),
+      );
+      await tester.longPress(favorites);
+      await tester.pumpAndSettle();
+      final details = find.byType(ProviderDetailPage);
+      expect(details, findsNothing);
+      expect(
+        tester
+            .getSemantics(favorites)
+            .getSemanticsData()
+            .hasAction(SemanticsAction.longPress),
+        isFalse,
+      );
+
+      final stop = find.byKey(const ValueKey('model-selector-rail-stop-p-2'));
+      final hold = await tester.startGesture(tester.getCenter(stop));
+      await tester.pump(kLongPressTimeout - const Duration(milliseconds: 50));
+      expect(details, findsNothing);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pumpAndSettle();
+      expect(details, findsOneWidget);
+      final page = tester.widget<ProviderDetailPage>(details);
+      expect(page.keyName, 'p-2');
+      expect(page.initialTabIndex, 1);
+      await hold.up();
+      Navigator.of(tester.element(details)).pop();
+      await tester.pumpAndSettle();
+      expect(find.text('p-2-m0'), findsNothing);
+      expect(
+        tester
+            .getSemantics(stop)
+            .getSemanticsData()
+            .hasAction(SemanticsAction.longPress),
+        isTrue,
+      );
+      await _dismissModelSelector(tester);
+    },
+  );
+
+  testWidgets(
+    'short rail ignores blank space and enables individual semantic jumps',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      final settings = await _settingsForRail(3);
+      await settings.setModelSelectorGroupsCollapsed(['p-2'], collapsed: true);
+      expect(settings.mobileModelSelectorAutoExpand, isFalse);
+      await _pumpModelSelector(tester, settings: settings);
+      await tester.pumpAndSettle();
+
+      final lastStop = find.byKey(
+        const ValueKey('model-selector-rail-stop-p-2'),
+      );
+      final blank = Offset(
+        tester.getCenter(lastStop).dx,
+        tester.getBottomLeft(_modelList).dy - 18,
+      );
+      await tester.tapAt(blank);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Semantics>(lastStop).properties.selected, isFalse);
+      expect(
+        find.byKey(const ValueKey('model-selector-rail-callout')),
+        findsNothing,
+      );
+
+      final lastNode = tester.getSemantics(lastStop);
+      expect(
+        lastNode.getSemanticsData().hasAction(SemanticsAction.tap),
+        isTrue,
+      );
+      tester.semantics.tap(
+        find.semantics.byPredicate((node) => node.id == lastNode.id),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.widget<Semantics>(lastStop).properties.selected, isTrue);
+      expect(
+        find.byKey(const ValueKey('model-section-p-2')).hitTestable(),
+        findsOneWidget,
+      );
+      expect(find.text('p-2-m0'), findsNothing);
+      await _dismissModelSelector(tester);
+    },
+  );
+
+  testWidgets('opening a pinned model keeps the Favorites rail stop visible', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final settings = await _settingsForRail(40);
+    await settings.togglePinModel('p-39', 'p-39-m0');
+    await settings.setCurrentModel('p-39', 'p-39-m0');
+    await _pumpModelSelector(tester, settings: settings);
+    await tester.pumpAndSettle();
+    final favoriteStop = find.byKey(
+      const ValueKey('model-selector-rail-stop-favorites'),
+    );
+    expect(favoriteStop.hitTestable(), findsOneWidget);
+    expect(tester.widget<Semantics>(favoriteStop).properties.selected, isTrue);
+    expect(find.text('p-39-m0').hitTestable(), findsOneWidget);
+    await _dismissModelSelector(tester);
+  });
+
+  testWidgets(
+    'long-pressing a mobile provider header opens ProviderDetailPage on the Models tab',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final settings = await _settingsWithOnlyTestProviders(tester);
+      await settings.togglePinModel('provider-0', 'provider-0-model-00');
+
+      await _pumpModelSelector(tester, settings: settings);
+      await tester.pumpAndSettle();
+
+      // Long-pressing Favorites does not open provider settings.
+      await tester.longPress(
+        find.byKey(const ValueKey('model-section-favorites')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(ProviderDetailPage), findsNothing);
+
+      // Long-pressing a provider header jumps straight to its Models tab.
+      await tester.longPress(
+        find.byKey(const ValueKey('model-section-provider-0')),
+      );
+      await tester.pumpAndSettle();
+
+      final detailFinder = find.byType(ProviderDetailPage);
+      expect(detailFinder, findsOneWidget);
+      final detail = tester.widget<ProviderDetailPage>(detailFinder);
+      expect(detail.keyName, 'provider-0');
+      expect(detail.initialTabIndex, 1);
+
+      Navigator.of(tester.element(detailFinder)).pop();
+      await tester.pumpAndSettle();
+      await _dismissModelSelector(tester);
+    },
+  );
 }

@@ -28,6 +28,9 @@ import '../../../core/providers/settings_provider.dart';
 import '../../../core/providers/world_book_provider.dart';
 import '../../../core/services/api/builtin_tools.dart';
 import '../../../core/services/api/chat_api_service.dart';
+import '../../../core/services/api/chat_api_helpers.dart'
+    show apiModelId, builtInTools, customBody;
+import '../../../core/services/api/gemini_tool_config.dart';
 import '../../../core/services/api/response_speed.dart';
 import '../../../core/services/api/providers/openai/responses_history.dart';
 import '../../../core/services/api/reasoning/reasoning_dialects.dart';
@@ -89,6 +92,7 @@ Map<String, String>? buildConversationRequestHeaders({
 /// Result of preparing a message generation
 class UnprocessedRequestContext {
   UnprocessedRequestContext({
+    required this.selectedMessages,
     required this.apiMessages,
     required this.toolDefs,
     required this.hasBuiltInSearch,
@@ -98,6 +102,7 @@ class UnprocessedRequestContext {
     required this.cfg,
   });
 
+  final List<ChatMessage> selectedMessages;
   final List<Map<String, dynamic>> apiMessages;
   final List<Map<String, dynamic>> toolDefs;
   final bool hasBuiltInSearch;
@@ -211,10 +216,14 @@ class MessageGenerationService {
 
     var cfg = settings.getProviderConfig(providerKey).forModelProtocol(modelId);
     final compression = currentConversation == null
-        ? settings.compressionDefaults
+        ? settings.compressionDefaults.forConversation(
+            const {},
+            allowInheritedNative: inheritsNativeCompression(cfg),
+          )
         : await chatService.compressionConfig(
             currentConversation.id,
             settings.compressionDefaults,
+            allowInheritedNative: inheritsNativeCompression(cfg),
           );
     if (forceResponses ||
         (compression.nativeEnabled &&
@@ -329,6 +338,10 @@ class MessageGenerationService {
       conversationId: promptConversation?.id ?? '',
     );
     var afterWorldBook = '';
+    final selectedMessages = messageBuilderService.collapseVersions(
+      messages,
+      versionSelections,
+    );
     await messageBuilderService.injectWorldBookPrompts(
       apiMessages,
       assistantId,
@@ -337,10 +350,7 @@ class MessageGenerationService {
       persistActivation: persistWorldBookActivation,
       deferAfterSystemPrompt: (content) => afterWorldBook = content,
       onActivationPersisted: onWorldBookActivationPersisted,
-      sourceMessages: messageBuilderService.collapseVersions(
-        messages,
-        versionSelections,
-      ),
+      sourceMessages: selectedMessages,
     );
 
     WorkspaceToolContext? workspaceContext;
@@ -403,17 +413,34 @@ class MessageGenerationService {
           discoverWorkspaceTools &&
           ModelSpecResolver.instance.spec(cfg, modelId).supportsTool,
     );
-    final toolDefs = generationController.buildToolDefinitions(
-      settings,
-      assistant,
-      providerKey,
-      modelId,
-      hasBuiltInSearch,
-      mcpRouteSnapshot: mcpRouteSnapshot,
-      workspaceContext: workspaceContext,
-      conversationId: currentConversation?.id,
-    );
+    final builtInToolsOnly =
+        kind == ProviderKind.google &&
+        !usesClaudeHistory &&
+        !allowsGeminiFunctionDeclarations(
+          builtInTools(cfg, modelId),
+          allowCoexistence: supportsMixedBuiltInAndFunctionTools(
+            apiModelId(cfg, modelId),
+          ),
+        ) &&
+        !customBody(
+          cfg,
+          modelId,
+          assistantBody: generationController.buildCustomBody(assistant),
+        ).containsKey('tools');
+    final toolDefs = builtInToolsOnly
+        ? <Map<String, dynamic>>[]
+        : generationController.buildToolDefinitions(
+            settings,
+            assistant,
+            providerKey,
+            modelId,
+            hasBuiltInSearch,
+            mcpRouteSnapshot: mcpRouteSnapshot,
+            workspaceContext: workspaceContext,
+            conversationId: currentConversation?.id,
+          );
     return UnprocessedRequestContext(
+      selectedMessages: selectedMessages,
       apiMessages: apiMessages,
       toolDefs: toolDefs,
       hasBuiltInSearch: hasBuiltInSearch,
@@ -433,6 +460,7 @@ class MessageGenerationService {
     required List<ChatMessage> messages,
     required DateTime promptTime,
     required bool includeInstructionInjections,
+    required bool summaryInWorldBookScan,
   }) async {
     final assistant = assistantId == null
         ? null
@@ -478,6 +506,7 @@ class MessageGenerationService {
       conversationScoped: assistant?.allowConversationPromptInjection ?? false,
       sourceMessages: messages,
       restrictToSourceMessages: true,
+      scanSummaries: summaryInWorldBookScan,
       persistActivation: false,
     );
     // Use the last frozen snapshot in this range, without refreshing it from
@@ -634,6 +663,7 @@ class MessageGenerationService {
             settings,
             modelId,
             imageSettings: imageSettings,
+            includeFullHistory: true,
           );
     if (imageContext != null) {
       await imageContext.prepareMessages(
@@ -649,10 +679,6 @@ class MessageGenerationService {
     final imagePreview = await imageContext?.preview();
     return ContextAssemblyPreview.fromApiMessages(
       imageContext: imageContext,
-      includedImageSources: {
-        for (final item in imagePreview ?? const <ImageContextPreviewItem>[])
-          if (item.included) item.image.materializationKey ?? item.image.key,
-      },
       apiMessages: packed.apiMessages,
       mcpToolNames: {
         for (final tool in packed.toolDefs)
@@ -660,7 +686,10 @@ class MessageGenerationService {
             if (packed.mcpRouteSnapshot?.containsExposedName(name) ?? false)
               name,
       },
-      tools: packed.toolDefs,
+      tools: RequestImageContext.toolsForRequest(
+        packed.toolDefs,
+        imageContext: imageContext,
+      ),
       images: imagePreview == null
           ? imageRefsFromApiMessages(
               packed.apiMessages,
@@ -687,6 +716,7 @@ class MessageGenerationService {
     SettingsProvider settings,
     String modelId, {
     required ImageContextSettings imageSettings,
+    bool includeFullHistory = false,
     bool omitImages = false,
   }) async {
     final cfg = packed.cfg;
@@ -694,20 +724,31 @@ class MessageGenerationService {
       cfg.id,
       explicitType: cfg.providerType,
     );
-    final original = await chatService.imageContextHistory(
-      conversationId,
-      throughMessageId: messages
-          .where(
-            (m) => !ContextOperation.isSummary(m) && !isCarriedMessageId(m.id),
-          )
-          .lastOrNull
-          ?.id,
-    );
-    final history =
-        chatService.chatRepositoryOrNull == null &&
-            !chatService.isTemporaryConversation(conversationId)
-        ? messages
-        : original;
+    // Ordinary sends already have the selected revisions in memory. The image
+    // panel, history policies and compressed turns also need the original branch.
+    final needsOriginals =
+        includeFullHistory ||
+        imageSettings.automatic ||
+        imageSettings.allowRecall ||
+        imageSettings.excluded.isNotEmpty ||
+        packed.selectedMessages.any(
+          (m) => ContextOperation.isSummary(m) || isCarriedMessageId(m.id),
+        );
+    var history = needsOriginals ? messages : packed.selectedMessages;
+    if (needsOriginals &&
+        (chatService.chatRepositoryOrNull != null ||
+            chatService.isTemporaryConversation(conversationId))) {
+      history = await chatService.imageContextHistory(
+        conversationId,
+        throughMessageId: history
+            .where(
+              (m) =>
+                  !ContextOperation.isSummary(m) && !isCarriedMessageId(m.id),
+            )
+            .lastOrNull
+            ?.id,
+      );
+    }
     final spec = ModelSpecResolver.instance.spec(cfg, modelId);
     final remoteImages =
         (kind == ProviderKind.openai && spec.remoteImageUrls) ||
@@ -737,9 +778,11 @@ class MessageGenerationService {
           .lastOrNull
           ?.id,
       budget: cfg.requestBudgetForModel(modelId),
-      historyBudget: cfg.defaultRequestBudget,
       canImageInput: spec.supportsImageInput,
       canRecall: packed.toolDefs.any(ViewImageTool.supportsHistory),
+      canGenerateImages: packed.toolDefs.any(
+        (tool) => (tool['function'] as Map?)?['name'] == GenerateImageTool.name,
+      ),
       viewImageUris: packed.toolDefs.any(ViewImageTool.supportsFiles)
           ? {for (final file in packed.workspaceAttachments) file.sourceUri}
           : {},
@@ -759,6 +802,7 @@ class MessageGenerationService {
     required String providerKey,
     required String modelId,
     bool omitImages = false,
+    bool unattended = false,
     ToolApprovalService? approvalService,
     AskUserInteractionService? askUserService,
     String? processingMessageId,
@@ -940,6 +984,9 @@ class MessageGenerationService {
         ? generationController.buildToolCallHandler(
             settings,
             assistant,
+            requestProvider: providerKey,
+            requestModel: modelId,
+            unattended: unattended,
             approvalService: approvalService,
             askUserService: askUserService,
             conversationId: currentConversation?.id,
@@ -948,15 +995,9 @@ class MessageGenerationService {
           )
         : null;
 
-    final currentImageIds = imageContext?.currentGenerationReferenceIds;
     return PreparedGeneration(
       apiMessages: apiMessages,
-      toolDefs: currentImageIds == null || currentImageIds.isEmpty
-          ? toolDefs
-          : [
-              for (final tool in toolDefs)
-                GenerateImageTool.withCurrentAttachments(tool, currentImageIds),
-            ],
+      toolDefs: toolDefs,
       onToolCall: onToolCall,
       hasBuiltInSearch: hasBuiltInSearch,
       lastUserImagePaths: lastUserImagePaths,

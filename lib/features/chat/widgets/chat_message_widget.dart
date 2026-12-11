@@ -1,3 +1,9 @@
+import '../../../core/services/app_control/command.dart';
+import '../../../core/services/app_control/app_control_service.dart';
+import '../../../core/services/api/stream/stream_chunk.dart'
+    show ToolCallResult;
+import '../../home/controllers/chat_actions.dart';
+import '../../home/services/app_control_ui.dart';
 import '../services/conversation_find_service.dart';
 import 'conversation_find_highlights.dart';
 import 'package:Kelivo/desktop/desktop_overlay_backdrop.dart';
@@ -49,6 +55,7 @@ import '../../../shared/markdown/link_image_handlers.dart'
 import '../../../core/models/media_creation.dart';
 import '../../../core/utils/chat_image_result.dart';
 import '../../media/providers/media_creation_controller.dart';
+import '../../media/widgets/creation_controls.dart' show CreationAction;
 import '../../../core/models/message_part.dart';
 import '../../../icons/lucide_adapter.dart';
 import '../../../icons/reasoning_icons.dart';
@@ -132,6 +139,8 @@ import 'workspace_tool_detail.dart';
 import 'workspace_tool_ui.dart';
 import '../../../theme/app_font_weights.dart';
 import '../../home/controllers/streaming_content_notifier.dart';
+
+part 'app_control_step.dart';
 
 @visibleForTesting
 bool shouldInlineImagePart(ImagePart part) =>
@@ -600,6 +609,9 @@ IconData? _localToolIconFor(String name, Map<String, dynamic> args) {
     return Lucide.MessageCircleQuestionMark;
   }
   return switch (name) {
+    LocalToolNames.appControl => _controlIcon(
+      args['command']?.toString().split(' ').elementAtOrNull(1),
+    ),
     LocalToolNames.timeInfo => Lucide.clock,
     LocalToolNames.clipboard => switch ((args['action'] ?? '').toString()) {
       'read' => Lucide.ClipboardCheck,
@@ -632,6 +644,7 @@ String? _localToolTitleFor(
     return _askUserToolTitleFor(l10n, args);
   }
   return switch (name) {
+    LocalToolNames.appControl => _controlTitle(l10n, args, {}),
     LocalToolNames.timeInfo => l10n.assistantEditLocalToolTimeInfoTitle,
     LocalToolNames.clipboard => switch ((args['action'] ?? '').toString()) {
       'read' => l10n.chatMessageWidgetReadClipboard,
@@ -755,7 +768,7 @@ String _toolTitleFor(
   final localToolTitle = _localToolTitleFor(l10n, name, args);
   if (localToolTitle != null) return UnicodeSanitizer.sanitize(localToolTitle);
   if (isWorkspaceToolName(name)) {
-    return workspaceToolTitle(l10n, name);
+    return UnicodeSanitizer.sanitize(workspaceStepTitle(l10n, name, args));
   }
   switch (name) {
     case 'memory_read':
@@ -1031,7 +1044,12 @@ String? _liveCreationImagePath(
       : original(context.read<MediaCreationController?>());
 }
 
-void _showToolDetail(BuildContext context, ToolUIPart part, {Widget? header}) {
+void _showToolDetail(
+  BuildContext context,
+  ToolUIPart part, {
+  Widget? header,
+  ToolApprovalRequest? approval,
+}) {
   if (isWorkspaceToolName(part.toolName)) {
     final message = _ToolMessageScope.maybeOf(context)!.message;
     unawaited(
@@ -1044,21 +1062,38 @@ void _showToolDetail(BuildContext context, ToolUIPart part, {Widget? header}) {
     return;
   }
   final l10n = AppLocalizations.of(context)!;
-  final argsPretty = const JsonEncoder.withIndent('  ').convert(part.arguments);
-  final (cleanText, paths) = parseToolResultImages(
-    part.content,
-    metadata: part.metadata,
-  );
+  final isControl = part.toolName == LocalToolNames.appControl;
+  final arguments = switch ((isControl, approval)) {
+    (true, final request?) => {'command': request.arguments['command']},
+    (true, null) => AppCommand.publicArguments(part.arguments),
+    _ => part.arguments,
+  };
+  final argsPretty = const JsonEncoder.withIndent('  ').convert(arguments);
+  // Settings and log entries can contain literal Markdown examples.
+  final (cleanText, paths) = isControl
+      ? (part.content ?? '', const <String>[])
+      : parseToolResultImages(part.content, metadata: part.metadata);
   final images = _liveToolImages(context, part, paths, listen: false);
   final resultText = cleanText.isNotEmpty
       ? _prettyToolJson(cleanText)
       : l10n.chatMessageWidgetNoResultYet;
-  final title = _toolTitleFor(
-    context,
-    part.toolName,
-    part.arguments,
-    isResult: !part.loading,
-  );
+  final title = approval != null
+      ? l10n.toolApprovalPending
+      : isControl
+      ? _controlTitle(
+          l10n,
+          arguments,
+          part.metadata?['appControl'] as Map? ?? const {},
+        )
+      : _toolTitleFor(
+          context,
+          part.toolName,
+          arguments,
+          isResult: !part.loading,
+        );
+  final detailHeader = isControl
+      ? _controlDetailHeader(context, part, approval)
+      : header;
   final closeSemanticLabel = l10n.mcpPageClose;
   final screenTime = part.toolName == LocalToolNames.screenTime
       ? ScreenTimeResult.tryParse(cleanText)
@@ -1087,7 +1122,7 @@ void _showToolDetail(BuildContext context, ToolUIPart part, {Widget? header}) {
           imagesLabel: l10n.chatMessageWidgetImages,
           screenTimeResult: useScreenTimeDetail ? screenTime : null,
           weatherAttribution: weatherAttribution,
-          header: header,
+          header: detailHeader,
         ),
       ),
     );
@@ -1098,6 +1133,7 @@ void _showToolDetail(BuildContext context, ToolUIPart part, {Widget? header}) {
     showCustomBottomSheet<void>(
       context: context,
       title: title,
+      headerPadding: const EdgeInsets.symmetric(horizontal: 16),
       closeSemanticLabel: closeSemanticLabel,
       builder: (sheetContext, scrollController) {
         if (useScreenTimeDetail) {
@@ -1115,7 +1151,7 @@ void _showToolDetail(BuildContext context, ToolUIPart part, {Widget? header}) {
           resultLabel: l10n.chatMessageWidgetResult,
           imagesLabel: l10n.chatMessageWidgetImages,
           weatherAttribution: weatherAttribution,
-          header: header,
+          header: detailHeader,
         );
       },
     ),
@@ -2167,10 +2203,16 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
       child: _ToolMessageScope(
         message: widget.message,
         onRecoveredAnswer: widget.onRecoveredAskUserAnswer,
-        child: _ToolCallItem(
-          part: part,
-          conversationId: widget.message.conversationId,
-        ),
+        child: part.toolName == LocalToolNames.appControl
+            ? _AppControlStep(
+                messageStreaming: false,
+                part: part,
+                conversationId: widget.message.conversationId,
+              )
+            : _ToolCallItem(
+                part: part,
+                conversationId: widget.message.conversationId,
+              ),
       ),
     );
   }
@@ -3334,6 +3376,7 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
             content: widget.toolParts![i].content,
             metadata: widget.toolParts![i].metadata,
             loading: widget.toolParts![i].loading,
+            inputStreaming: widget.toolParts![i].inputStreaming,
             memoToken: widget.toolParts![i].cacheToken,
           ),
       ];
@@ -3436,6 +3479,7 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
               content: step.tool!.content,
               metadata: step.tool!.metadata,
               loading: step.tool!.loading,
+              inputStreaming: step.tool!.inputStreaming,
               memoToken: step.tool!.memoToken,
             ),
             reasoningCountAfter: step.reasoningCountAfter,
@@ -3680,12 +3724,17 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
                   ]),
                 );
               } catch (_) {}
-              bool isPending(TimelineToolRef tool) =>
-                  approval?.pendingFor(
+              ToolApprovalRequest? requestFor(TimelineToolRef tool) =>
+                  approval?.pendingForRunningCall(
+                    toolName: tool.toolName,
+                    loading:
+                        tool.loading &&
+                        (tool.toolName != LocalToolNames.appControl ||
+                            widget.message.isStreaming),
                     toolCallId: tool.providerId,
                     conversationId: widget.message.conversationId,
-                  ) !=
-                  null;
+                  );
+              bool isPending(TimelineToolRef tool) => requestFor(tool) != null;
               final visibleBlocks = _timelineVisibility.project(
                 timelineProjection,
                 imageCallOrdinals: imageOrdinals,
@@ -3772,9 +3821,13 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
                 );
               }
 
+              final showSummary = context.select<SettingsProvider, bool>(
+                (s) => s.showToolResultSummary,
+              );
+              final textScale = MediaQuery.textScalerOf(context).scale(1);
               final widgets = <Widget>[
                 ViewportBlockList(
-                  storageId: 'body',
+                  storageId: ('body', showSummary),
                   itemCount: visibleBlocks.length,
                   revealIndex: () {
                     final quote = QuoteInteractionScope.maybeOf(
@@ -3836,7 +3889,46 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
                               (block.text!.length / math.max(20, width / 8))
                                   .ceil();
                     }
-                    return 8 + 36.0 * block.thinkingSteps.length;
+                    final steps = block.thinkingSteps;
+                    if (!steps.any(
+                      (step) =>
+                          step.tool?.toolName == LocalToolNames.appControl,
+                    )) {
+                      return 8 + 36.0 * steps.length;
+                    }
+                    final visible = collapseTimelineSteps(
+                      groupTimelineSteps(steps, isPendingApproval: isPending),
+                      collapseThinkingSteps:
+                          (widget.collapseThinkingSteps ??
+                              context
+                                  .read<SettingsProvider>()
+                                  .collapseThinkingSteps) &&
+                          !steps.any(
+                            (step) =>
+                                step.tool != null && isPending(step.tool!),
+                          ),
+                    );
+                    var height = 8.0 + (visible.hasExpandRow ? 36 : 0);
+                    for (final step in visible.visibleSteps) {
+                      final tool = step.tool;
+                      if (tool != null &&
+                          tool.toolName == LocalToolNames.appControl) {
+                        height += estimateAppControlStepExtent(
+                          context,
+                          data: tool.metadata?['appControl'] as Map?,
+                          approval: requestFor(tool),
+                          showSummary: showSummary,
+                          bodyWidth:
+                              width -
+                              2 * timelineCardHorizontalPadding -
+                              timelineStepContentInset,
+                          fontScale: textScale,
+                        );
+                      } else {
+                        height += 36;
+                      }
+                    }
+                    return height;
                   },
                   itemBuilder: (context, index) {
                     final block = visibleBlocks[index];
@@ -4942,6 +5034,10 @@ class ToolUIPart {
   final Map<String, dynamic>? metadata;
   final bool loading;
 
+  /// The model is still writing this call's arguments; [arguments] holds
+  /// only what has arrived so far.
+  final bool inputStreaming;
+
   /// Stable memo identity from the original live tool, if any.
   final int? memoToken;
 
@@ -4952,6 +5048,7 @@ class ToolUIPart {
     this.content,
     this.metadata,
     this.loading = false,
+    this.inputStreaming = false,
     this.memoToken,
   });
 
@@ -4969,6 +5066,7 @@ WorkspaceToolPart _workspacePartFromUi(ToolUIPart part) {
     content: part.content,
     metadata: part.metadata,
     loading: part.loading,
+    inputStreaming: part.inputStreaming,
   );
 }
 
@@ -5052,6 +5150,7 @@ class _TimelineStepData {
     this.sourceOrdinal = 0,
   }) : tool = null,
        browserTools = null,
+       workspaceTools = null,
        browserLite = false;
   const _TimelineStepData.tool({
     required this.tool,
@@ -5060,6 +5159,7 @@ class _TimelineStepData {
     this.sourceOrdinal = 0,
   }) : reasoning = null,
        browserTools = null,
+       workspaceTools = null,
        browserLite = false;
   _TimelineStepData.browserGroup({
     required List<ToolUIPart> tools,
@@ -5068,38 +5168,73 @@ class _TimelineStepData {
     required this.reasoningCountAfter,
     required this.toolCountAfter,
   }) : browserTools = tools,
+       workspaceTools = null,
        browserLite = lite,
        tool = tools.last,
        reasoning = null;
+  _TimelineStepData.workspaceGroup(List<_TimelineStepData> steps)
+    : workspaceTools = List.unmodifiable(steps.map((step) => step.tool!)),
+      browserTools = null,
+      browserLite = false,
+      tool = steps.last.tool,
+      reasoning = null,
+      sourceOrdinal = steps.first.sourceOrdinal,
+      reasoningCountAfter = steps.last.reasoningCountAfter,
+      toolCountAfter = steps.last.toolCountAfter;
   final ReasoningSegment? reasoning;
   final ToolUIPart? tool;
   final List<ToolUIPart>? browserTools;
+
+  /// Look-only workspace steps folded into one "View files" row.
+  final List<ToolUIPart>? workspaceTools;
   final bool browserLite;
   final int reasoningCountAfter, toolCountAfter, sourceOrdinal;
   bool get isReasoning => reasoning != null;
   bool get isTool => tool != null;
   bool get loading =>
-      browserTools?.any((tool) => tool.loading) ??
+      (browserTools ?? workspaceTools)?.any((tool) => tool.loading) ??
       reasoning?.loading ??
       tool?.loading ??
       false;
 }
 
-List<_TimelineStepData> _groupBrowserSteps(
+/// Mirrors [groupTimelineSteps] for the renderer's own step type.
+List<_TimelineStepData> _groupTimelineSteps(
   List<_TimelineStepData> steps,
   _IdSet pendingApprovalIds,
-) => groupAdjacentBrowserSteps(
-  steps,
-  eligible: (step) =>
-      step.tool?.toolName == LocalToolNames.browser &&
-      !pendingApprovalIds.contains(step.tool!.id),
-  group: (steps, lite) => _TimelineStepData.browserGroup(
-    tools: List.unmodifiable(steps.map((step) => step.tool!)),
-    lite: lite,
-    sourceOrdinal: steps.first.sourceOrdinal,
-    reasoningCountAfter: steps.last.reasoningCountAfter,
-    toolCountAfter: steps.last.toolCountAfter,
+) => groupAdjacentLookSteps(
+  groupAdjacentLookSteps(
+    groupAdjacentBrowserSteps(
+      steps,
+      eligible: (step) =>
+          step.tool?.toolName == LocalToolNames.browser &&
+          !pendingApprovalIds.contains(step.tool!.id),
+      group: (steps, lite) => _TimelineStepData.browserGroup(
+        tools: List.unmodifiable(steps.map((step) => step.tool!)),
+        lite: lite,
+        sourceOrdinal: steps.first.sourceOrdinal,
+        reasoningCountAfter: steps.last.reasoningCountAfter,
+        toolCountAfter: steps.last.toolCountAfter,
+      ),
+    ),
+    eligible: (step) {
+      final tool = step.tool;
+      return tool != null &&
+          step.browserTools == null &&
+          isWorkspaceLookStep(
+            toolName: tool.toolName,
+            metadata: tool.metadata,
+            pendingApproval: pendingApprovalIds.contains(tool.id),
+          );
+    },
+    group: _TimelineStepData.workspaceGroup,
   ),
+  eligible: (step) =>
+      step.workspaceTools == null &&
+      step.tool?.toolName == LocalToolNames.appControl &&
+      step.tool?.metadata?['appControl']?['read'] == true &&
+      !pendingApprovalIds.contains(step.tool!.id),
+  group: _TimelineStepData.workspaceGroup,
 );
 
 /// Value-equal id set so [context.select] can ignore identical approval snapshots.
@@ -5122,13 +5257,15 @@ class _IdSet {
 ToolApprovalRequest? _matchingApprovalRequest({
   required ToolApprovalService approval,
   required String? conversationId,
-  String? toolCallId,
+  required ToolUIPart part,
+  bool messageStreaming = false,
 }) {
-  if (toolCallId == null || toolCallId.isEmpty) {
-    return null;
-  }
-  return approval.pendingFor(
-    toolCallId: toolCallId,
+  return approval.pendingForRunningCall(
+    toolName: part.toolName,
+    loading:
+        part.loading &&
+        (part.toolName != LocalToolNames.appControl || messageStreaming),
+    toolCallId: part.id,
     conversationId: conversationId,
   );
 }
@@ -5150,7 +5287,7 @@ bool _shouldShowToolCard(
             _matchingApprovalRequest(
               approval: approval,
               conversationId: conversationId,
-              toolCallId: part.id,
+              part: part,
             ) !=
             null,
       );
@@ -5171,6 +5308,7 @@ List<_TimelineStepData> _visibleChatTimelineSteps(
   required bool showThinkingCards,
   required bool showToolCards,
   required String conversationId,
+  required bool messageStreaming,
 }) {
   if (showThinkingCards && showToolCards) return steps;
   ToolApprovalService? approval;
@@ -5194,8 +5332,13 @@ List<_TimelineStepData> _visibleChatTimelineSteps(
               loading: step.tool!.loading,
               showToolCards: showToolCards,
               pendingApproval:
-                  approval?.pendingFor(
-                    toolCallId: step.tool?.id ?? '',
+                  approval?.pendingForRunningCall(
+                    loading:
+                        step.tool!.loading &&
+                        (step.tool!.toolName != LocalToolNames.appControl ||
+                            messageStreaming),
+                    toolName: step.tool!.toolName,
+                    toolCallId: step.tool!.id,
                     conversationId: conversationId,
                   ) !=
                   null,
@@ -5378,6 +5521,7 @@ class _ChainOfThoughtCardState extends State<_ChainOfThoughtCard>
       brightness,
       showToolResultSummary,
       hideToolResultImages,
+      part.toolName == LocalToolNames.appControl && widget.message.isStreaming,
       pendingApproval,
       textScale,
     );
@@ -5413,6 +5557,7 @@ class _ChainOfThoughtCardState extends State<_ChainOfThoughtCard>
       showThinkingCards: widget.showThinkingCards,
       showToolCards: widget.showToolCards,
       conversationId: widget.conversationId,
+      messageStreaming: widget.message.isStreaming,
     );
     if (ungroupedSteps.isEmpty) {
       return const SizedBox.shrink();
@@ -5426,13 +5571,14 @@ class _ChainOfThoughtCardState extends State<_ChainOfThoughtCard>
               _matchingApprovalRequest(
                     approval: approval,
                     conversationId: widget.conversationId,
-                    toolCallId: step.tool!.id,
+                    part: step.tool!,
+                    messageStreaming: widget.message.isStreaming,
                   ) !=
                   null)
             step.tool!.id,
       });
     });
-    final filteredSteps = _groupBrowserSteps(
+    final filteredSteps = _groupTimelineSteps(
       ungroupedSteps,
       pendingApprovalIds,
     );
@@ -5441,7 +5587,10 @@ class _ChainOfThoughtCardState extends State<_ChainOfThoughtCard>
         filteredSteps.isNotEmpty &&
         filteredSteps.every((step) => step.isReasoning) &&
         !filteredSteps.any((step) => step.isReasoning && step.loading);
-    final canCollapse = collapseThinkingSteps && filteredSteps.length > 2;
+    final canCollapse =
+        collapseThinkingSteps &&
+        filteredSteps.length > 2 &&
+        pendingApprovalIds.ids.isEmpty;
     final target = ConversationFindHighlights.of(context)?.current;
     final findStep = target?.part == FindPart.reasoning
         ? filteredSteps.indexWhere(
@@ -5531,7 +5680,12 @@ class _ChainOfThoughtCardState extends State<_ChainOfThoughtCard>
                     ),
                   ),
                 ViewportBlockList(
-                  storageId: ('steps', widget.key, showBrowserPageCards),
+                  storageId: (
+                    'steps',
+                    widget.key,
+                    showBrowserPageCards,
+                    showToolResultSummary,
+                  ),
                   revealIndex: findStep >= 0 ? findStep - hiddenCount : null,
                   itemCount: visibleSteps.length,
                   structureToken: (visibleSteps.length, hiddenCount),
@@ -5539,6 +5693,9 @@ class _ChainOfThoughtCardState extends State<_ChainOfThoughtCard>
                     final step = visibleSteps[i];
                     if (step.browserTools case final tools?) {
                       return 'browser-group-${tools.first.id}-${step.sourceOrdinal}';
+                    }
+                    if (step.workspaceTools case final tools?) {
+                      return 'workspace-group-${tools.first.id}-${step.sourceOrdinal}';
                     }
                     if (step.isReasoning) {
                       return 'reasoning-${step.sourceOrdinal}';
@@ -5551,6 +5708,24 @@ class _ChainOfThoughtCardState extends State<_ChainOfThoughtCard>
                   },
                   estimateExtent: (i, width) {
                     final step = visibleSteps[i];
+                    final tool = step.tool;
+                    if (tool != null &&
+                        tool.toolName == LocalToolNames.appControl) {
+                      final approval = pendingApprovalIds.contains(tool.id)
+                          ? context.read<ToolApprovalService>().pendingFor(
+                              conversationId: widget.conversationId,
+                              toolCallId: tool.id,
+                            )
+                          : null;
+                      return estimateAppControlStepExtent(
+                        context,
+                        data: tool.metadata?['appControl'] as Map?,
+                        approval: approval,
+                        showSummary: showToolResultSummary,
+                        bodyWidth: width - timelineStepContentInset,
+                        fontScale: textScale,
+                      );
+                    }
                     if (!showBrowserPageCards || step.browserTools == null) {
                       return 36;
                     }
@@ -5645,6 +5820,33 @@ class _ChainOfThoughtCardState extends State<_ChainOfThoughtCard>
                         ),
                       );
                     }
+                    if (step.workspaceTools case final tools?) {
+                      final expandAllSteps =
+                          widget.collapseThinkingSteps == false;
+                      return _CachedTimelineStep(
+                        key: ValueKey(
+                          'workspace-group-${tools.first.id}-${step.sourceOrdinal}',
+                        ),
+                        signature: (
+                          Object.hashAll(tools.map((part) => part.cacheToken)),
+                          expandAllSteps,
+                          isFirst,
+                          isLast,
+                          fg,
+                          theme.brightness,
+                          textScale,
+                          widget.conversationId,
+                        ),
+                        builder: () => _ChainOfThoughtWorkspaceGroup(
+                          sourceOrdinal: step.sourceOrdinal,
+                          tools: tools,
+                          expandAllSteps: expandAllSteps,
+                          conversationId: widget.conversationId,
+                          isFirst: isFirst,
+                          isLast: isLast,
+                        ),
+                      );
+                    }
                     return _CachedTimelineStep(
                       key: ValueKey<String>(
                         timelineToolStepKey(
@@ -5666,6 +5868,15 @@ class _ChainOfThoughtCardState extends State<_ChainOfThoughtCard>
                       ),
                       builder: () {
                         debugTimelineToolStepBuilds++;
+                        if (part.toolName == LocalToolNames.appControl) {
+                          return _AppControlStep(
+                            messageStreaming: widget.message.isStreaming,
+                            part: part,
+                            conversationId: widget.conversationId,
+                            first: isFirst,
+                            last: isLast,
+                          );
+                        }
                         return _ChainOfThoughtToolStep(
                           part: part,
                           conversationId: widget.conversationId,
@@ -5699,6 +5910,7 @@ class _TimelineStepShell extends StatelessWidget {
     required this.isLast,
     this.onTap,
     this.extra,
+    this.trailingAction,
     this.indicator,
     this.content,
     this.contentVisible = false,
@@ -5713,6 +5925,7 @@ class _TimelineStepShell extends StatelessWidget {
   final bool isLast;
   final VoidCallback? onTap;
   final Widget? extra;
+  final Widget? trailingAction;
   final Widget? indicator;
   final Widget? content;
   final bool contentVisible;
@@ -5726,21 +5939,30 @@ class _TimelineStepShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fg = chatSurfaceForegroundPalette(context);
-    final headerContent = Padding(
-      padding: const EdgeInsets.symmetric(vertical: _timelineStepPaddingV),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          const SizedBox(
-            width: _timelineIconColumnWidth,
-            height: _timelineIconSize,
-          ),
-          const SizedBox(width: _timelineGap),
-          Expanded(child: label),
-          if (extra != null) ...[const SizedBox(width: 8), extra!],
-          if (indicator != null) ...[const SizedBox(width: 6), indicator!],
+    const inset = EdgeInsets.symmetric(vertical: _timelineStepPaddingV);
+    final headerContent = Row(
+      children: [
+        const SizedBox(
+          width: _timelineIconColumnWidth,
+          height: _timelineIconSize + _timelineStepPaddingV * 2,
+        ),
+        const SizedBox(width: _timelineGap),
+        Expanded(
+          child: Padding(padding: inset, child: label),
+        ),
+        if (extra != null) ...[
+          const SizedBox(width: 8),
+          Padding(padding: inset, child: extra!),
         ],
-      ),
+        if (trailingAction != null) ...[
+          const SizedBox(width: 8),
+          trailingAction!,
+        ],
+        if (indicator != null) ...[
+          const SizedBox(width: 6),
+          Padding(padding: inset, child: indicator!),
+        ],
+      ],
     );
 
     final header = Stack(
@@ -6278,6 +6500,209 @@ class _ChainOfThoughtReasoningStepState
       content: content,
       contentVisible: state != _ReasoningStepState.collapsed,
       expectContent: true,
+    );
+  }
+}
+
+/// Several look-only workspace steps in a row, folded into "View files · N
+/// steps". Opening it lists each step; a step opens its own detail.
+class _ChainOfThoughtWorkspaceGroup extends StatefulWidget {
+  const _ChainOfThoughtWorkspaceGroup({
+    required this.sourceOrdinal,
+    required this.tools,
+    required this.expandAllSteps,
+    required this.conversationId,
+    required this.isFirst,
+    required this.isLast,
+  });
+
+  final int sourceOrdinal;
+  final List<ToolUIPart> tools;
+  final bool expandAllSteps, isFirst, isLast;
+  final String conversationId;
+
+  @override
+  State<_ChainOfThoughtWorkspaceGroup> createState() =>
+      _ChainOfThoughtWorkspaceGroupState();
+}
+
+class _ChainOfThoughtWorkspaceGroupState
+    extends State<_ChainOfThoughtWorkspaceGroup>
+    with _StoredTimelineState<_ChainOfThoughtWorkspaceGroup> {
+  bool _expanded = false;
+
+  @override
+  Object get storageId =>
+      ('workspace-group', widget.tools.first.id, widget.sourceOrdinal);
+  @override
+  Object saveViewState() => (_expanded,);
+  @override
+  void restoreViewState(Object value) {
+    _expanded = (value as (bool,)).$1;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = chatSurfaceForegroundPalette(context);
+    final l10n = AppLocalizations.of(context)!;
+    final tools = widget.tools;
+    // A stored step with an empty result (no matches, an empty directory)
+    // has no content to tell it apart from one still loading; its saved
+    // status does.
+    final running = tools.any(
+      (tool) => WorkspaceStepView(
+        part: _workspacePartFromUi(tool),
+        conversationId: widget.conversationId,
+      ).busy,
+    );
+    final expanded = widget.expandAllSteps || _expanded;
+    return _TimelineStepShell(
+      stableKey: ValueKey(
+        'workspace-group-header-${tools.first.id}-${widget.sourceOrdinal}',
+      ),
+      icon: running
+          ? LoadingIndicator(
+              height: 12,
+              dotSize: 3,
+              spacing: 2,
+              color: fg.strong,
+            )
+          : Icon(
+              tools.first.toolName == LocalToolNames.appControl
+                  ? LucideIcons.bookOpenText
+                  : Lucide.FolderSearch,
+              size: 16,
+              color: fg.strong,
+            ),
+      label: Semantics(
+        button: !widget.expandAllSteps,
+        expanded: expanded,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: ThinkingSheen(
+                enabled: running,
+                child: Text(
+                  tools.first.toolName == LocalToolNames.appControl
+                      ? l10n.appControlReadGroup
+                      : l10n.workspaceToolGroupTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: AppFontWeights.semibold,
+                    color: fg.strong,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              '· ${l10n.workspaceToolGroupSteps(tools.length)}',
+              maxLines: 1,
+              style: TextStyle(fontSize: 13, color: fg.medium),
+            ),
+          ],
+        ),
+      ),
+      isFirst: widget.isFirst,
+      isLast: widget.isLast,
+      onTap: widget.expandAllSteps
+          ? null
+          : () => setState(() => _expanded = !_expanded),
+      indicator: widget.expandAllSteps
+          ? null
+          : Icon(
+              expanded ? Lucide.ChevronUp : Lucide.ChevronDown,
+              size: 16,
+              color: fg.muted,
+            ),
+      content: !expanded
+          ? null
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Keyed by position: stored calls may carry no id at all.
+                for (final (index, tool) in tools.indexed)
+                  _WorkspaceGroupRow(
+                    key: ValueKey('workspace-group-step-$index'),
+                    part: tool,
+                    conversationId: widget.conversationId,
+                  ),
+              ],
+            ),
+      contentVisible: expanded,
+      expectContent: true,
+      contentBottomPadding: 6,
+    );
+  }
+}
+
+class _WorkspaceGroupRow extends StatelessWidget {
+  const _WorkspaceGroupRow({
+    super.key,
+    required this.part,
+    required this.conversationId,
+  });
+
+  final ToolUIPart part;
+  final String conversationId;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = chatSurfaceForegroundPalette(context);
+    final l10n = AppLocalizations.of(context)!;
+    final control = part.metadata?['appControl'];
+    final String title;
+    final String? count;
+    if (part.toolName == LocalToolNames.appControl && control is Map) {
+      title = _controlTitle(l10n, part.arguments, control);
+      count = _controlReadCount(control)?.toString();
+    } else {
+      title = _toolTitleFor(
+        context,
+        part.toolName,
+        part.arguments,
+        isResult: !part.loading,
+      );
+      count = WorkspaceStepView(
+        part: _workspacePartFromUi(part),
+        conversationId: conversationId,
+      ).countLabel(l10n);
+    }
+    return IosCardPress(
+      onTap: () => _showToolDetail(context, part),
+      borderRadius: BorderRadius.circular(8),
+      baseColor: Colors.transparent,
+      pressedScale: 1,
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          Icon(
+            _toolIconFor(part.toolName, part.arguments),
+            size: 14,
+            color: fg.muted,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              count == null || control is Map ? title : '$title · $count',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12.5,
+                height: 18 / 12.5,
+                color: fg.body,
+              ),
+            ),
+          ),
+          if (control is Map && count != null) ...[
+            const SizedBox(width: 8),
+            Text(count, style: TextStyle(fontSize: 12, color: fg.medium)),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -7052,7 +7477,18 @@ class _ChainOfThoughtToolStepState extends State<_ChainOfThoughtToolStep>
 
   @override
   Widget build(BuildContext context) {
+    final workspacePart = _workspacePartFromUi(widget.part);
+    if (!shouldUseWorkspaceToolUi(workspacePart)) return _buildStep(context);
+    return WorkspaceStepBuilder(
+      part: workspacePart,
+      conversationId: widget.conversationId,
+      builder: (context, view) => _buildStep(context, workspace: view),
+    );
+  }
+
+  Widget _buildStep(BuildContext context, {WorkspaceStepView? workspace}) {
     final cs = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
     final fg = chatSurfaceForegroundPalette(context);
     final showToolResultSummary = context.select<SettingsProvider, bool>(
       (s) => s.showToolResultSummary,
@@ -7060,19 +7496,19 @@ class _ChainOfThoughtToolStepState extends State<_ChainOfThoughtToolStep>
     final hideToolResultImages = context.select<SettingsProvider, bool>(
       (s) => s.hideToolResultImages,
     );
-    final approvalService = context.read<ToolApprovalService>();
     final pendingRequest = context
         .select<ToolApprovalService, ToolApprovalRequest?>(
           (approval) => _matchingApprovalRequest(
             approval: approval,
             conversationId: widget.conversationId,
-            toolCallId: widget.part.id,
+            part: widget.part,
           ),
         );
     final isPendingApproval = pendingRequest != null;
     final approvalRequest = pendingRequest;
-    final workspacePart = _workspacePartFromUi(widget.part);
-    final isWorkspace = shouldUseWorkspaceToolUi(workspacePart);
+    final isWorkspace = workspace != null;
+    final tone = workspace?.toneColor(context) ?? fg.strong;
+    final busy = workspace?.busy ?? (widget.part.loading && !isPendingApproval);
 
     final Widget loadingIcon = LoadingIndicator(
       height: 12,
@@ -7086,7 +7522,7 @@ class _ChainOfThoughtToolStepState extends State<_ChainOfThoughtToolStep>
             size: 16,
             color: fg.strong,
           )
-        : widget.part.loading && !isPendingApproval
+        : busy
         ? (isWorkspace
               ? KeyedSubtree(
                   key: WorkspaceStatusBadge.runningKey,
@@ -7094,9 +7530,10 @@ class _ChainOfThoughtToolStepState extends State<_ChainOfThoughtToolStep>
                 )
               : loadingIcon)
         : Icon(
-            _iconFor(widget.part.toolName, widget.part.arguments),
+            workspace?.icon ??
+                _iconFor(widget.part.toolName, widget.part.arguments),
             size: 16,
-            color: fg.strong,
+            color: tone,
           );
 
     final title = _titleFor(
@@ -7106,7 +7543,7 @@ class _ChainOfThoughtToolStepState extends State<_ChainOfThoughtToolStep>
       isResult: !widget.part.loading && !isPendingApproval,
     );
     final label = ThinkingSheen(
-      enabled: widget.part.loading && !_isAskUser,
+      enabled: workspace?.busy ?? (widget.part.loading && !_isAskUser),
       child: Text(
         title,
         maxLines: 2,
@@ -7114,7 +7551,7 @@ class _ChainOfThoughtToolStepState extends State<_ChainOfThoughtToolStep>
         style: TextStyle(
           fontSize: 13,
           fontWeight: AppFontWeights.semibold,
-          color: fg.strong,
+          color: tone,
         ),
       ),
     );
@@ -7146,10 +7583,9 @@ class _ChainOfThoughtToolStepState extends State<_ChainOfThoughtToolStep>
     final Widget? summaryContent = _isAskUser
         ? _AskUserInlineBody(part: widget.part, compact: true)
         : isWorkspace
-        ? WorkspaceToolCardBody(
-            part: workspacePart,
-            conversationId: widget.conversationId,
-          )
+        ? (WorkspaceStepBody.shows(workspace, l10n)
+              ? WorkspaceStepBody(view: workspace)
+              : null)
         : ttsText.isNotEmpty
         ? _buildTextToSpeechReplayRow(
             context,
@@ -7217,68 +7653,46 @@ class _ChainOfThoughtToolStepState extends State<_ChainOfThoughtToolStep>
               },
             ),
           );
+    final approvalActions = approvalRequest == null || isWorkspace
+        ? null
+        : ToolApprovalActions(
+            request: approvalRequest,
+            conversationId: widget.conversationId,
+          );
     final Widget? content =
         (summaryContent == null &&
             imageThumbnails == null &&
-            !(isPendingApproval && !isWorkspace))
+            approvalActions == null)
         ? null
         : Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (summaryContent != null) summaryContent,
-              if (isPendingApproval && !isWorkspace)
-                SwitchToFullAccess(conversationId: widget.conversationId),
+              if (summaryContent != null && approvalActions != null)
+                const SizedBox(height: 8),
+              if (approvalActions != null) approvalActions,
               if (summaryContent != null && imageThumbnails != null)
                 const SizedBox(height: 8),
               if (imageThumbnails != null) imageThumbnails,
             ],
           );
 
-    final extra = approvalRequest != null
-        ? Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IosIconButton(
-                size: 14,
-                padding: const EdgeInsets.all(7),
-                color: cs.error,
-                semanticLabel: AppLocalizations.of(context)!.toolApprovalDeny,
-                builder: (color) => Icon(Lucide.X, size: 14, color: color),
-                onTap: () => approvalService.deny(
-                  approvalRequest.toolCallId,
-                  conversationId: approvalRequest.conversationId,
-                ),
-                onLongPress: () => showToolApprovalDenyDialog(
-                  context,
-                  approvalService,
-                  approvalRequest.toolCallId,
-                  conversationId: approvalRequest.conversationId,
-                ),
-              ),
-              const SizedBox(width: 6),
-              IosIconButton(
-                size: 14,
-                padding: const EdgeInsets.all(7),
-                color: fg.accent,
-                semanticLabel: AppLocalizations.of(
-                  context,
-                )!.workspaceToolApprove,
-                builder: (color) => Icon(Lucide.Check, size: 14, color: color),
-                onTap: () => approvalService.approve(
-                  approvalRequest.toolCallId,
-                  conversationId: approvalRequest.conversationId,
-                ),
-              ),
-            ],
-          )
-        : isWorkspace
-        ? WorkspaceToolStatusText(
-            part: workspacePart,
-            conversationId: widget.conversationId,
+    final Widget? extra = isWorkspace
+        ? WorkspaceStepTrailing(view: workspace)
+        : approvalRequest != null
+        ? Text(
+            l10n.toolApprovalPending,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: AppFontWeights.semibold,
+              color: fg.accent,
+            ),
           )
         : ToolPermissionResultStatus.isVisible(widget.part.metadata)
         ? ToolPermissionResultStatus(metadata: widget.part.metadata)
         : null;
+    final awaitingWorkspaceApproval =
+        workspace?.phase == WorkspaceStepPhase.awaitingApproval;
 
     return _TimelineStepShell(
       icon: icon,
@@ -7287,6 +7701,8 @@ class _ChainOfThoughtToolStepState extends State<_ChainOfThoughtToolStep>
       isLast: widget.isLast,
       onTap: _isAskUser
           ? () => setState(() => _askUserExpanded = !askUserExpanded)
+          : awaitingWorkspaceApproval
+          ? null
           : () => _showToolDetail(context, widget.part),
       extra: extra,
       indicator: _isAskUser
@@ -7295,6 +7711,8 @@ class _ChainOfThoughtToolStepState extends State<_ChainOfThoughtToolStep>
               size: 16,
               color: fg.muted,
             )
+          : awaitingWorkspaceApproval
+          ? null
           : Icon(Lucide.ChevronRight, size: 16, color: fg.muted),
       content: content,
       contentVisible: content != null && (!_isAskUser || askUserExpanded),
@@ -7302,9 +7720,7 @@ class _ChainOfThoughtToolStepState extends State<_ChainOfThoughtToolStep>
           widget.part.loading ||
           isPendingApproval ||
           _isAskUser ||
-          content != null ||
-          (isWorkspace &&
-              (widget.part.loading || isPendingApproval || content != null)),
+          content != null,
     );
   }
 }
@@ -7378,23 +7794,22 @@ class _ToolCallItemState extends State<_ToolCallItem> {
     return _toolTitleFor(context, name, args, isResult: isResult);
   }
 
-  /// Build a short argument summary for display in the approval card.
-  String _argsSummary(Map<String, dynamic> args) {
-    if (args.isEmpty) return '';
-    // Show first 1-2 key=value pairs, truncated
-    final entries = args.entries.take(2).map((e) {
-      final v = e.value?.toString() ?? '';
-      final truncated = v.length > 40
-          ? '${truncateHeadUtf16Safe(v, 40)}...'
-          : v;
-      return '${e.key}: $truncated';
-    });
-    final suffix = args.length > 2 ? ' ...' : '';
-    return entries.join(', ') + suffix;
-  }
-
   @override
   Widget build(BuildContext context) {
+    final workspacePart = _workspacePartFromUi(widget.part);
+    if (widget.part.toolName == LocalToolNames.askUser ||
+        !shouldUseWorkspaceToolUi(workspacePart)) {
+      return _buildCard(context);
+    }
+    return WorkspaceStepBuilder(
+      part: workspacePart,
+      conversationId: widget.conversationId,
+      builder: (context, view) => _buildCard(context, workspace: view),
+    );
+  }
+
+  // A stored tool message is always finished: it never waits for approval.
+  Widget _buildCard(BuildContext context, {WorkspaceStepView? workspace}) {
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final fg = chatSurfaceForegroundPalette(context);
@@ -7412,29 +7827,14 @@ class _ToolCallItemState extends State<_ToolCallItem> {
       return _AskUserToolCard(part: widget.part);
     }
 
-    final workspacePart = _workspacePartFromUi(widget.part);
-    final isWorkspace = shouldUseWorkspaceToolUi(workspacePart);
-
-    // Check if this tool call is pending approval
-    final approvalService = context.watch<ToolApprovalService>();
-    final pendingRequest = widget.part.loading
-        ? _matchingApprovalRequest(
-            approval: approvalService,
-            conversationId: widget.conversationId,
-            toolCallId: widget.part.id,
-          )
-        : null;
-    final isPendingApproval = pendingRequest != null;
-    final pendingToolCallId = pendingRequest?.toolCallId;
+    final tone = workspace?.toneColor(context) ?? fg.strong;
 
     return IosCardPress(
       borderRadius: BorderRadius.circular(16),
       baseColor: Colors.transparent,
       pressedScale: 1.0,
       duration: const Duration(milliseconds: 260),
-      onTap: isPendingApproval
-          ? null
-          : () => _showToolDetail(context, widget.part),
+      onTap: () => _showToolDetail(context, widget.part),
       padding: EdgeInsets.zero,
       child: buildSharedChatSurface(
         context,
@@ -7450,18 +7850,11 @@ class _ToolCallItemState extends State<_ToolCallItem> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                // Icon — approval pending / loading spinner / result icon
-                if (isPendingApproval && !isWorkspace)
+                if (workspace?.busy ?? widget.part.loading)
                   SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: Center(
-                      child: Icon(Lucide.Shield, size: 18, color: fg.accent),
-                    ),
-                  )
-                else if (widget.part.loading && !isPendingApproval)
-                  SizedBox(
-                    key: isWorkspace ? WorkspaceStatusBadge.runningKey : null,
+                    key: workspace != null
+                        ? WorkspaceStatusBadge.runningKey
+                        : null,
                     width: 18,
                     height: 18,
                     child: LoadingIndicator(
@@ -7477,92 +7870,37 @@ class _ToolCallItemState extends State<_ToolCallItem> {
                     height: 18,
                     child: Center(
                       child: Icon(
-                        _iconFor(widget.part.toolName, widget.part.arguments),
+                        workspace?.icon ??
+                            _iconFor(
+                              widget.part.toolName,
+                              widget.part.arguments,
+                            ),
                         size: 18,
-                        color: fg.strong,
+                        color: tone,
                       ),
                     ),
                   ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Title: always show tool name; add "waiting" badge when pending
-                      ThinkingSheen(
-                        enabled: widget.part.loading && !isPendingApproval,
-                        child: Text(
-                          _titleFor(
-                            context,
-                            widget.part.toolName,
-                            widget.part.arguments,
-                            isResult:
-                                !widget.part.loading && !isPendingApproval,
-                          ),
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: AppFontWeights.emphasis,
-                            color: isPendingApproval ? fg.accent : fg.strong,
-                          ),
-                        ),
+                  child: ThinkingSheen(
+                    enabled: workspace?.busy ?? widget.part.loading,
+                    child: Text(
+                      _titleFor(
+                        context,
+                        widget.part.toolName,
+                        widget.part.arguments,
+                        isResult: !widget.part.loading,
                       ),
-                      // "Waiting for approval" subtitle
-                      if (isPendingApproval && !isWorkspace) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          l10n.toolApprovalPending,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: AppFontWeights.medium,
-                            color: fg.medium,
-                          ),
-                        ),
-                      ],
-                    ],
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: AppFontWeights.emphasis,
+                        color: tone,
+                      ),
+                    ),
                   ),
                 ),
-                if (isPendingApproval) ...[
-                  IosIconButton(
-                    size: 14,
-                    padding: const EdgeInsets.all(7),
-                    color: cs.error,
-                    semanticLabel: l10n.toolApprovalDeny,
-                    builder: (color) => Icon(Lucide.X, size: 14, color: color),
-                    onTap: pendingToolCallId == null
-                        ? null
-                        : () => approvalService.deny(
-                            pendingToolCallId,
-                            conversationId: pendingRequest.conversationId,
-                          ),
-                    onLongPress: pendingToolCallId == null
-                        ? null
-                        : () => showToolApprovalDenyDialog(
-                            context,
-                            approvalService,
-                            pendingToolCallId,
-                            conversationId: pendingRequest.conversationId,
-                          ),
-                  ),
-                  const SizedBox(width: 6),
-                  IosIconButton(
-                    size: 14,
-                    padding: const EdgeInsets.all(7),
-                    color: fg.accent,
-                    semanticLabel: l10n.workspaceToolApprove,
-                    builder: (color) =>
-                        Icon(Lucide.Check, size: 14, color: color),
-                    onTap: pendingToolCallId == null
-                        ? null
-                        : () => approvalService.approve(
-                            pendingToolCallId,
-                            conversationId: pendingRequest.conversationId,
-                          ),
-                  ),
-                ] else if (isWorkspace)
-                  WorkspaceToolStatusText(
-                    part: workspacePart,
-                    conversationId: widget.conversationId,
-                  )
+                if (workspace != null)
+                  WorkspaceStepTrailing(view: workspace)
                 else if (ToolPermissionResultStatus.isVisible(
                   widget.part.metadata,
                 ))
@@ -7577,12 +7915,10 @@ class _ToolCallItemState extends State<_ToolCallItem> {
                 ),
               ],
             ),
-            if (isWorkspace) ...[
+            if (workspace != null &&
+                WorkspaceStepBody.shows(workspace, l10n)) ...[
               const SizedBox(height: 8),
-              WorkspaceToolCardBody(
-                part: workspacePart,
-                conversationId: widget.conversationId,
-              ),
+              WorkspaceStepBody(view: workspace),
             ],
             if (widget.part.toolName == LocalToolNames.browser)
               Align(
@@ -7611,7 +7947,6 @@ class _ToolCallItemState extends State<_ToolCallItem> {
               ),
             ],
             if (!widget.part.loading &&
-                !isPendingApproval &&
                 widget.part.toolName == LocalToolNames.weather) ...[
               Builder(
                 builder: (context) {
@@ -7632,7 +7967,6 @@ class _ToolCallItemState extends State<_ToolCallItem> {
               ),
             ],
             if (!widget.part.loading &&
-                !isPendingApproval &&
                 widget.part.toolName == LocalToolNames.screenTime) ...[
               Builder(
                 builder: (context) {
@@ -7655,35 +7989,6 @@ class _ToolCallItemState extends State<_ToolCallItem> {
                 },
               ),
             ],
-            // Argument summary so users know what the tool is about to do
-            if (!isWorkspace &&
-                isPendingApproval &&
-                widget.part.arguments.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: cs.onSurface.withValues(alpha: isDark ? 0.06 : 0.04),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  _argsSummary(widget.part.arguments),
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontFamily: 'monospace',
-                    color: fg.body,
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-            if (!isWorkspace && isPendingApproval)
-              SwitchToFullAccess(conversationId: widget.conversationId),
             // Show image thumbnails if available
             if (hasImages) ...[
               const SizedBox(height: 10),

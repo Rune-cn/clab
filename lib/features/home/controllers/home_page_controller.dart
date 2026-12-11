@@ -1,7 +1,6 @@
+import '../../../core/services/chat/context_compression_service.dart';
 import '../../safe_launch/safe_launch.dart' show SafeChatStart;
 import '../../../shared/utils/attachment_read_labels.dart';
-import '../../../core/models/context_compression_task.dart'
-    show CompressionRequestPreview;
 import '../../chat/widgets/context_compression_status.dart';
 import '../../../core/models/compression_config.dart';
 import '../../chat/controllers/quote_editing_controller.dart';
@@ -973,29 +972,31 @@ class HomePageController extends ChangeNotifier {
 
   void _wireViewModelCallbacks() {
     _viewModel.onContextOverflow = (message, error, originalParts) {
-      if (!_context.mounted) return;
-      final l10n = AppLocalizations.of(_context)!;
-      showAppSnackBar(
-        _context,
-        message: _localizeGenerationError(l10n, error),
-        type: NotificationType.warning,
-        actionLabel: l10n.compressionOverflowAction,
-        onAction: () => _viewModel.compressAndRetryContext(
-          message,
+      _chatService.contextCompression.showNotice(
+        message.conversationId,
+        CompressionNotice(
+          CompressionNoticeKind.overflow,
+          failedMessage: message,
           originalParts: originalParts,
         ),
       );
     };
     _viewModel.onError = (error) {
       final l10n = AppLocalizations.of(_context)!;
+      final taskError = _chatService.contextCompression
+          .taskFor(currentConversation?.id ?? '')
+          ?.error;
       final compressionFailure =
           error != 'compression_near_limit' &&
-          (error.contains('compression_') ||
+          (error == taskError ||
+              error.contains('compression_') ||
               error.contains('native_compaction_'));
       showAppSnackBar(
         _context,
         message: error == 'compression_near_limit'
             ? l10n.compressionNearLimit
+            : compressionFailure
+            ? compressionErrorLabel(l10n, error)
             : _localizeGenerationError(l10n, error),
         type: error == 'compression_near_limit'
             ? NotificationType.info
@@ -2351,6 +2352,11 @@ class HomePageController extends ChangeNotifier {
     history: history,
   );
 
+  Future<bool> retryCompressionOverflow(
+    ChatMessage failed,
+    List<MessagePart> originalParts,
+  ) => _viewModel.compressAndRetryContext(failed, originalParts: originalParts);
+
   Future<String?> compressContext({
     required CompressContextOptions options,
     String? targetConversationId,
@@ -2555,55 +2561,51 @@ class HomePageController extends ChangeNotifier {
 
     final conversationId = currentConversation?.id;
     if (conversationId == null) return;
-    final selected = await _chatService.loadSelectedMessageProjections(
-      conversationId,
-    );
-    final groups = {
-      for (final m in selected)
-        if (selectedMessageIds.contains(m.id)) ContextHistory.group(m),
-    };
-    final versions = await _chatService.loadMessageVersionHeaders(
-      conversationId,
-      groups,
-    );
-    final removedGroups = deleteAllVersions
-        ? groups
-        : {
-            for (final group in groups)
-              if (versions
-                  .where((m) => ContextHistory.group(m) == group)
-                  .every((m) => selectedMessageIds.contains(m.id)))
-                group,
-          };
-    if (!_context.mounted) return;
-    final approved = await confirmContextSourceMutation(
-      _context,
-      deleting: true,
-      chat: _chatService,
-      conversationId: conversationId,
-      removedGroups: removedGroups,
-      groups: groups,
-    );
-    if (approved == null) return;
-    final keepAtBottom = _scrollCtrl.isNearBottom();
-    // Invalidate in-flight select-all before awaiting delete work.
-    _selectionEpoch++;
-    final deletedMessageIds = deleteAllVersions
-        ? versions.map((message) => message.id)
-        : selectedMessageIds;
-    for (final id in deletedMessageIds) {
-      _translations.remove(id);
+    // Retry a changed group with a fresh confirmation of its context impact.
+    // The write transaction also checks membership while an edit's publication
+    // to the service cache can still be in flight.
+    for (var attempt = 0; attempt < 2; attempt++) {
+      final plan = await _viewModel.planMessageDeletion(
+        conversationId: conversationId,
+        messageIds: selectedMessageIds,
+        deleteAllVersions: deleteAllVersions,
+      );
+      if (!_context.mounted) return;
+      final approved = await confirmContextSourceMutation(
+        _context,
+        deleting: true,
+        chat: _chatService,
+        conversationId: conversationId,
+        removedGroups: plan.clearedVersionSelectionGroupIds,
+        groups: plan.groups.keys.toSet(),
+      );
+      if (approved == null || !_context.mounted) return;
+      final keepAtBottom = _scrollCtrl.isNearBottom();
+      _selectionEpoch++;
+      final removed = await _viewModel.deleteMessages(
+        expectedContextState: approved,
+        conversationId: conversationId,
+        plan: plan,
+      );
+      if (removed.isEmpty && !plan.isEmpty) continue;
+      for (final id in removed) {
+        _translations.remove(id);
+      }
+      if (currentConversation?.id != conversationId) return;
+      _selecting = false;
+      _selectedItems.clear();
+      _selectableProjectionIds = null;
+      if (keepAtBottom) _scrollCtrl.positionAtBottomOnNextLayout();
+      notifyListeners();
+      return;
     }
-    await _viewModel.deleteMessages(
-      expectedContextState: approved,
-      messageIds: selectedMessageIds,
-      deleteAllVersions: deleteAllVersions,
-    );
-    _selecting = false;
-    _selectedItems.clear();
-    _selectableProjectionIds = null;
-    if (keepAtBottom) _scrollCtrl.positionAtBottomOnNextLayout();
-    notifyListeners();
+    if (_context.mounted && currentConversation?.id == conversationId) {
+      showAppSnackBar(
+        _context,
+        message: AppLocalizations.of(_context)!.contextChanged,
+        type: NotificationType.warning,
+      );
+    }
   }
 
   Future<void> forkConversation(ChatMessage message) async {

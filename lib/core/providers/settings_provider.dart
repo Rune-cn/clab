@@ -22,6 +22,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' show Random;
 
 import '../models/request_budget.dart';
 import 'package:path/path.dart' as p;
@@ -152,6 +153,7 @@ class SettingsProvider extends ChangeNotifier {
   static const String _promptEnhancePromptKey = 'prompt_enhance_prompt_v1';
   static const String _titleGenerationEnabledKey =
       'title_generation_enabled_v1';
+  static const String _titleOnFirstMessageKey = 'title_on_first_message_v1';
   static const String _titlePromptKey = 'title_prompt_v1';
   static const String _ocrModelKey = 'ocr_model_v1';
   static const String _ocrPromptKey = 'ocr_prompt_v1';
@@ -163,6 +165,7 @@ class SettingsProvider extends ChangeNotifier {
   static const String _suggestionPromptKey = 'suggestion_prompt_v1';
   static const String _suggestionInsertOnTapOnlyKey =
       'suggestion_insert_on_tap_only_v1';
+  static const String _compressionModeKey = 'auto_compression_mode_v1';
   static const String _compressionDefaultsKey = 'compression_defaults_v1';
   static const String _compressModelKey = 'compress_model_v1';
   static const String _compressPromptKey = 'compress_prompt_v1';
@@ -239,6 +242,7 @@ class SettingsProvider extends ChangeNotifier {
   static const String _displayShowTokenStatsKey = 'display_show_token_stats_v1';
   static const String _displayShowTotalTokensKey =
       'display_show_total_tokens_v1';
+  static const _showConversationCostKey = 'display_show_conversation_cost_v1';
   static const _tokenFooterPlacementKey = 'display_token_footer_placement_v1';
   static const _tokenFooterItemsKey = 'display_token_footer_items_v1';
   static const String _usageCurrencyKey = 'usage_display_currency_v1';
@@ -263,6 +267,12 @@ class SettingsProvider extends ChangeNotifier {
       'display_show_produced_files_v1';
   static const String _displayShowReasoningLevelBadgeKey =
       'display_show_reasoning_level_badge_v1';
+  static const String _mobileModelSelectorTwoLineKey =
+      'mobile_model_selector_two_line_v1';
+  static const String _mobileModelSelectorRightRailKey =
+      'mobile_model_selector_right_rail_v1';
+  static const String _mobileModelSelectorAutoExpandKey =
+      'display_mobile_model_selector_auto_expand_v1';
   static const String _iosNativeSelectionMenuEnabledKey =
       'ios_native_selection_menu_enabled_v1';
   static const String _displayAutoCollapseThinkingKey =
@@ -608,6 +618,10 @@ class SettingsProvider extends ChangeNotifier {
   bool get useLayeredSheetTiles => _useLayeredSheetTiles;
 
   bool _showAssistantBodyBubble = true;
+  bool get configuredAssistantBodyBubble => _showAssistantBodyBubble;
+  bool get configuredAssistantBubbleFitContent => _assistantBubbleFitContent;
+  bool get configuredAssistantBubbleSplitParagraphs =>
+      _assistantBubbleSplitParagraphs;
   bool get assistantBodyBubbleVisible =>
       _chatMessageBackgroundStyle != ChatMessageBackgroundStyle.defaultStyle &&
       _showAssistantBodyBubble;
@@ -883,6 +897,21 @@ class SettingsProvider extends ChangeNotifier {
     }
     _providerUngroupedPosition =
         prefs.getInt(_providerUngroupedPositionKey) ?? _providerGroups.length;
+    final folded = prefs.get(
+      BusinessKeyRegistry.modelSelectorCollapsedGroupsKey,
+    );
+    if (folded is List) {
+      // Provider keys are nonempty. The empty entry represents Favorites.
+      _collapsedModelSelectorGroups = Set.unmodifiable(
+        folded
+            .whereType<String>()
+            .map((id) => id.isEmpty ? null : id)
+            .where(_isModelSelectorGroup),
+      );
+      if (_collapsedModelSelectorGroups.length != folded.length) {
+        await _persistCollapsedModelSelectorGroups();
+      }
+    }
     // load pinned models
     final pinned = prefs.getStringList(_pinnedModelsKey) ?? const <String>[];
     _pinnedModels
@@ -915,6 +944,7 @@ class SettingsProvider extends ChangeNotifier {
         prefs.getString(_promptEnhancePromptKey) ?? defaultPromptEnhancePrompt;
     _perChatModelEnabled = prefs.getBool(_perChatModelEnabledKey) ?? false;
     _titleGenerationEnabled = prefs.getBool(_titleGenerationEnabledKey) ?? true;
+    _titleOnFirstMessage = prefs.getBool(_titleOnFirstMessageKey) ?? true;
     // load title prompt
     final tp = prefs.getString(_titlePromptKey);
     _titlePrompt = (tp == null || tp.trim().isEmpty) ? defaultTitlePrompt : tp;
@@ -1028,11 +1058,15 @@ class SettingsProvider extends ChangeNotifier {
         CompressContextOptions.defaultMaxChars;
     final compressionDefaults = prefs.getString(_compressionDefaultsKey);
     if (compressionDefaults != null) {
-      _compressionDefaults = CompressionConfig.fromJson(
-        Map<String, dynamic>.from(jsonDecode(compressionDefaults) as Map),
-      );
+      _compressionDefaults = CompressionConfig.fromJson({
+        ...Map<String, dynamic>.from(jsonDecode(compressionDefaults) as Map),
+        'mode': prefs.getString(_compressionModeKey) ?? 'notify',
+      });
     } else {
       _compressionDefaults = CompressionConfig(
+        mode: AutoCompressionMode.values.byName(
+          prefs.getString(_compressionModeKey) ?? 'notify',
+        ),
         templateId: _compressPrompt == defaultCompressPrompt
             ? 'general'
             : 'original',
@@ -1042,7 +1076,7 @@ class SettingsProvider extends ChangeNotifier {
       );
       await prefs.setString(
         _compressionDefaultsKey,
-        jsonEncode(_compressionDefaults.toJson()),
+        jsonEncode(_compressionDefaults.toJson(includeMode: false)),
       );
     }
     // learning mode
@@ -1167,6 +1201,7 @@ class SettingsProvider extends ChangeNotifier {
         prefs.getBool(_displayShowModelNameTimestampKey) ?? true;
     _showTokenStats = prefs.getBool(_displayShowTokenStatsKey) ?? true;
     _showTotalTokens = prefs.getBool(_displayShowTotalTokensKey) ?? false;
+    _showConversationCost = prefs.getBool(_showConversationCostKey) ?? false;
     _tokenFooterPlacement =
         prefs.getString(_tokenFooterPlacementKey) ==
             TokenFooterPlacement.below.name
@@ -1209,6 +1244,12 @@ class SettingsProvider extends ChangeNotifier {
     _showProducedFiles = prefs.getBool(_displayShowProducedFilesKey) ?? true;
     _showReasoningLevelBadge =
         prefs.getBool(_displayShowReasoningLevelBadgeKey) ?? false;
+    _mobileModelSelectorTwoLine =
+        prefs.getBool(_mobileModelSelectorTwoLineKey) ?? false;
+    _mobileModelSelectorRightRail =
+        prefs.getBool(_mobileModelSelectorRightRailKey) ?? false;
+    _mobileModelSelectorAutoExpand =
+        prefs.getBool(_mobileModelSelectorAutoExpandKey) ?? false;
     _iosNativeSelectionMenuEnabled =
         localPreferences.getBool(_iosNativeSelectionMenuEnabledKey) ?? true;
     _autoCollapseThinking =
@@ -3767,6 +3808,36 @@ class SettingsProvider extends ChangeNotifier {
 
   Future<void> followSystem() => setThemeMode(ThemeMode.system);
 
+  Future<void> rememberContextWindow(
+    String key,
+    ProviderConfig requestConfig,
+    String modelId,
+    int tokens,
+  ) async {
+    final current = _providerConfigs[key];
+    if (current == null) return;
+    final route = requestConfig.contextWindowRoute(modelId);
+    if (route != current.contextWindowRoute(modelId) ||
+        current.learnedContextWindows[route] == tokens) {
+      return;
+    }
+    try {
+      await setProviderConfig(
+        key,
+        current.copyWith(
+          learnedContextWindows: {
+            ...current.learnedContextWindows,
+            route: tokens,
+          },
+        ),
+      );
+    } catch (error) {
+      debugPrint(
+        '[Compression] Could not persist the reported context window: $error',
+      );
+    }
+  }
+
   Future<void> setProviderConfig(String key, ProviderConfig config) async {
     _pendingProviderSaves++;
     _providerConfigs[key] = config;
@@ -4075,10 +4146,8 @@ class SettingsProvider extends ChangeNotifier {
       await prefs.setBool(_suggestionGenerationEnabledKey, false);
       changed = true;
     }
-    if (_compressModelProvider == providerKey) {
-      _compressModelProvider = null;
-      _compressModelId = null;
-      await prefs.remove(_compressModelKey);
+    if (compressModelProvider == providerKey) {
+      await resetCompressModel();
       changed = true;
     }
     if (_memoryModelProvider == providerKey) {
@@ -4143,10 +4212,8 @@ class SettingsProvider extends ChangeNotifier {
       await prefs.setBool(_suggestionGenerationEnabledKey, false);
       changed = true;
     }
-    if (_compressModelProvider == providerKey && _compressModelId == modelId) {
-      _compressModelProvider = null;
-      _compressModelId = null;
-      await prefs.remove(_compressModelKey);
+    if (compressModelProvider == providerKey && compressModelId == modelId) {
+      await resetCompressModel();
       changed = true;
     }
     if (_memoryModelProvider == providerKey && _memoryModelId == modelId) {
@@ -4224,10 +4291,8 @@ class SettingsProvider extends ChangeNotifier {
       await prefs.remove(_suggestionModelKey);
       await prefs.setBool(_suggestionGenerationEnabledKey, false);
     }
-    if (_compressModelProvider == key) {
-      _compressModelProvider = null;
-      _compressModelId = null;
-      await prefs.remove(_compressModelKey);
+    if (compressModelProvider == key) {
+      await resetCompressModel();
     }
     if (_memoryModelProvider == key) {
       _memoryModelProvider = null;
@@ -4235,6 +4300,9 @@ class SettingsProvider extends ChangeNotifier {
       await prefs.remove(_memoryModelKey);
     }
 
+    if (_collapsedModelSelectorGroups.contains(key)) {
+      await setModelSelectorGroupsCollapsed([key], collapsed: false);
+    }
     // Remove pinned models for this provider
     final beforePinned = _pinnedModels.length;
     _pinnedModels.removeWhere((entry) => entry.startsWith('$key::'));
@@ -4256,6 +4324,43 @@ class SettingsProvider extends ChangeNotifier {
     await prefs.setString(_providerGroupMapKey, jsonEncode(_providerGroupMap));
     await clearMetadata;
     notifyListeners();
+  }
+
+  Set<String?> _collapsedModelSelectorGroups = const {};
+  Set<String?> get collapsedModelSelectorGroups =>
+      _collapsedModelSelectorGroups;
+
+  bool _isModelSelectorGroup(String? key) =>
+      key == null ||
+      _providerConfigs.containsKey(key) ||
+      _builtInProviderKeys.contains(key);
+
+  Future<void> setModelSelectorGroupsCollapsed(
+    Iterable<String?> groups, {
+    required bool collapsed,
+  }) {
+    final next = Set.of(_collapsedModelSelectorGroups);
+    if (collapsed) {
+      next.addAll(groups.where(_isModelSelectorGroup));
+    } else {
+      next.removeAll(groups);
+    }
+    // The open picker rebuilds itself. A global notification would rebuild its catalog.
+    _collapsedModelSelectorGroups = UnmodifiableSetView(next);
+    return _persistCollapsedModelSelectorGroups();
+  }
+
+  Future<void> _persistCollapsedModelSelectorGroups() async {
+    try {
+      await _preferences.setStringList(
+        BusinessKeyRegistry.modelSelectorCollapsedGroupsKey,
+        [for (final key in _collapsedModelSelectorGroups) key ?? ''],
+      );
+    } catch (error) {
+      debugPrint(
+        '[SettingsProvider] Could not save model selector groups: $error',
+      );
+    }
   }
 
   // Favorites (pinned models)
@@ -4411,6 +4516,16 @@ class SettingsProvider extends ChangeNotifier {
       : null;
 
   bool get isTitleGenerationEnabled => _titleGenerationEnabled;
+
+  bool _titleOnFirstMessage = true;
+  bool get titleOnFirstMessage => _titleOnFirstMessage;
+
+  Future<void> setTitleOnFirstMessage(bool value) async {
+    if (_titleOnFirstMessage == value) return;
+    _titleOnFirstMessage = value;
+    notifyListeners();
+    await _preferences.setBool(_titleOnFirstMessageKey, value);
+  }
 
   static const String defaultTitlePrompt =
       '''I will give you some dialogue content in the `<content>` block.
@@ -4929,12 +5044,21 @@ Requirements:
   CompressionConfig _compressionDefaults = const CompressionConfig();
   CompressionConfig get compressionDefaults => _compressionDefaults;
   Future<void> setCompressionDefaults(CompressionConfig value) async {
-    await _preferences.setString(
-      _compressionDefaultsKey,
-      jsonEncode(value.toJson()),
-    );
+    final previous = _compressionDefaults;
     _compressionDefaults = value;
     notifyListeners();
+    try {
+      await _preferences.setMany({
+        _compressionDefaultsKey: jsonEncode(value.toJson(includeMode: false)),
+        _compressionModeKey: value.mode.name,
+      });
+    } catch (_) {
+      if (identical(_compressionDefaults, value)) {
+        _compressionDefaults = previous;
+        notifyListeners();
+      }
+      rethrow;
+    }
   }
 
   String _compressPrompt = defaultCompressPrompt;
@@ -5729,6 +5853,28 @@ Requirements:
     await _preferences.setBool(_displayShowTotalTokensKey, v);
   }
 
+  bool _showConversationCost = false;
+  bool get showConversationCost => _showConversationCost;
+  Future<void> setShowConversationCost(bool value) async {
+    if (_showConversationCost == value) return;
+    _showConversationCost = value;
+    notifyListeners();
+    await _preferences.setBool(_showConversationCostKey, value);
+  }
+
+  UsagePrice? usagePriceFor(String providerId, String modelId) {
+    final config = _providerConfigs[providerId];
+    if (config == null || modelId.isEmpty) return null;
+    return resolveUsagePrice(
+      ModelSpecResolver.instance.spec(config, modelId).pricing,
+      claude: config.kind == ProviderKind.claude,
+      priceRate: config.priceRate,
+      topUpRate: config.topUpRate,
+      topUpCurrency: config.topUpCurrency,
+      currency: usageCurrency,
+    );
+  }
+
   // Statistics: the currency costs are shown in, and its exchange rate.
   UsageCurrency _usageCurrency = const UsageCurrency();
   UsageCurrency get usageCurrency => _usageCurrency;
@@ -5812,6 +5958,66 @@ Requirements:
     notifyListeners();
     final prefs = _preferences;
     await prefs.setBool(_displayShowReasoningLevelBadgeKey, v);
+  }
+
+  bool _mobileModelSelectorTwoLine = false;
+  bool get mobileModelSelectorTwoLine => _mobileModelSelectorTwoLine;
+  Future<void> setMobileModelSelectorTwoLine(bool v) async {
+    if (_mobileModelSelectorTwoLine == v) return;
+    _mobileModelSelectorTwoLine = v;
+    notifyListeners();
+    await _preferences.setBool(_mobileModelSelectorTwoLineKey, v);
+  }
+
+  bool _mobileModelSelectorRightRail = false;
+  bool get mobileModelSelectorRightRail => _mobileModelSelectorRightRail;
+  Future<void> setMobileModelSelectorRightRail(bool v) async {
+    if (_mobileModelSelectorRightRail == v) return;
+    _mobileModelSelectorRightRail = v;
+    notifyListeners();
+    await _preferences.setBool(_mobileModelSelectorRightRailKey, v);
+  }
+
+  bool _mobileModelSelectorAutoExpand = false;
+  bool get mobileModelSelectorAutoExpand => _mobileModelSelectorAutoExpand;
+  Future<void> setMobileModelSelectorAutoExpand(bool v) async {
+    if (_mobileModelSelectorAutoExpand == v) return;
+    _mobileModelSelectorAutoExpand = v;
+    notifyListeners();
+    await _preferences.setBool(_mobileModelSelectorAutoExpandKey, v);
+  }
+
+  // These two values are device-local. Syncing a receipt key would let a
+  // restored chat authorize undo against an unrelated installation.
+  Future<List<int>>? _appControlReceiptKey;
+  Future<List<int>> appControlReceiptKey() => _appControlReceiptKey ??=
+      _loadAppControlReceiptKey().onError<Object>((error, stack) {
+        _appControlReceiptKey = null;
+        Error.throwWithStackTrace(error, stack);
+      });
+  Future<List<int>> _loadAppControlReceiptKey() async {
+    const key = BusinessKeyRegistry.appControlReceiptKey;
+    final prefs = await SharedPreferences.getInstance();
+    final encoded = prefs.getString(key);
+    if (encoded != null) return base64Url.decode(encoded);
+    final random = Random.secure();
+    final bytes = List.generate(32, (_) => random.nextInt(256));
+    if (!await prefs.setString(key, base64Url.encode(bytes))) {
+      throw StateError('Could not save undo key');
+    }
+    return bytes;
+  }
+
+  Future<bool> appControlExplained(String assistantId) async =>
+      (await SharedPreferences.getInstance()).getBool(
+        '${BusinessKeyRegistry.appControlExplainedPrefix}$assistantId',
+      ) ==
+      true;
+  Future<void> markAppControlExplained(String assistantId) async {
+    await (await SharedPreferences.getInstance()).setBool(
+      '${BusinessKeyRegistry.appControlExplainedPrefix}$assistantId',
+      true,
+    );
   }
 
   // Keep this performance preference local to each device.
@@ -6995,12 +7201,20 @@ Requirements:
     return true;
   }
 
-  Future<void> updateSearchService(
+  Future<bool> updateSearchService(
     SearchServiceOptions service, {
     required AvatarConfig? avatar,
+    SearchServiceOptions? expected,
   }) async {
     final index = _searchServices.indexWhere((item) => item.id == service.id);
-    if (index < 0) return;
+    if (index < 0 ||
+        expected != null &&
+            !const DeepCollectionEquality().equals(
+              _searchServices[index].toJson(),
+              expected.toJson(),
+            )) {
+      return false;
+    }
     if (avatar == null) {
       _searchServiceAvatars.remove(service.id);
     } else {
@@ -7009,9 +7223,13 @@ Requirements:
     final services = List<SearchServiceOptions>.of(_searchServices);
     services[index] = service;
     await setSearchServices(services);
+    return true;
   }
 
   Future<void> setSearchServices(List<SearchServiceOptions> services) async {
+    final selectedId = _searchServices
+        .elementAtOrNull(_searchServiceSelected)
+        ?.id;
     _searchServices = List.from(services);
     final serviceIds = _searchServices.map((service) => service.id).toSet();
     _searchServiceAvatars.removeWhere((id, _) => !serviceIds.contains(id));
@@ -7021,16 +7239,16 @@ Requirements:
     );
     final resetFetchMode = _webFetchMode != nextFetchMode;
     _webFetchMode = nextFetchMode;
-    if (_searchServiceSelected >= _searchServices.length) {
-      _searchServiceSelected = _searchServices.isNotEmpty
-          ? _searchServices.length - 1
-          : 0;
-    }
+    final nextIndex = _searchServices.indexWhere((s) => s.id == selectedId);
+    _searchServiceSelected = nextIndex >= 0
+        ? nextIndex
+        : _searchServiceSelected.clamp(
+            0,
+            _searchServices.isEmpty ? 0 : _searchServices.length - 1,
+          );
     notifyListeners();
-    final prefs = _preferences;
-    await prefs.setString(
-      _searchServicesKey,
-      jsonEncode([
+    await _preferences.setMany({
+      _searchServicesKey: jsonEncode([
         for (final service in _searchServices)
           {
             ...service.toJson(),
@@ -7038,9 +7256,9 @@ Requirements:
               'avatar': avatar.toJson(),
           },
       ]),
-    );
-    await prefs.setInt(_searchSelectedKey, _searchServiceSelected);
-    if (resetFetchMode) await prefs.setString(_webFetchModeKey, _webFetchMode);
+      _searchSelectedKey: _searchServiceSelected,
+      if (resetFetchMode) _webFetchModeKey: _webFetchMode,
+    });
   }
 
   Future<void> setSearchCommonOptions(SearchCommonOptions options) async {
@@ -7139,6 +7357,7 @@ Requirements:
     copy._balanceRefreshInterval = _balanceRefreshInterval;
     copy._balanceRefreshOnReply = _balanceRefreshOnReply;
     copy._pinnedModels.addAll(_pinnedModels);
+    copy._collapsedModelSelectorGroups = _collapsedModelSelectorGroups;
     copy._currentModelProvider = _currentModelProvider;
     copy._currentModelId = _currentModelId;
     copy._perChatModelEnabled = _perChatModelEnabled;
@@ -7147,6 +7366,7 @@ Requirements:
     copy._titleModelProvider = _titleModelProvider;
     copy._titleModelId = _titleModelId;
     copy._titleGenerationEnabled = _titleGenerationEnabled;
+    copy._titleOnFirstMessage = _titleOnFirstMessage;
     copy._titlePrompt = _titlePrompt;
     copy._summaryModelProvider = _summaryModelProvider;
     copy._summaryModelId = _summaryModelId;
@@ -7217,6 +7437,7 @@ Requirements:
     copy._showModelNameTimestamp = _showModelNameTimestamp;
     copy._showTokenStats = _showTokenStats;
     copy._showTotalTokens = _showTotalTokens;
+    copy._showConversationCost = _showConversationCost;
     copy._tokenFooterPlacement = _tokenFooterPlacement;
     copy._tokenFooterItems = _tokenFooterItems;
     copy._showUserNameTimestamp = _showUserNameTimestamp;
@@ -7233,6 +7454,9 @@ Requirements:
     copy._showChatImageLink = _showChatImageLink;
     copy._showProducedFiles = _showProducedFiles;
     copy._showReasoningLevelBadge = _showReasoningLevelBadge;
+    copy._mobileModelSelectorTwoLine = _mobileModelSelectorTwoLine;
+    copy._mobileModelSelectorRightRail = _mobileModelSelectorRightRail;
+    copy._mobileModelSelectorAutoExpand = _mobileModelSelectorAutoExpand;
     copy._iosNativeSelectionMenuEnabled = _iosNativeSelectionMenuEnabled;
     copy._autoCollapseThinking = _autoCollapseThinking;
     copy._collapseThinkingSteps = _collapseThinkingSteps;
@@ -7606,19 +7830,37 @@ class ProviderConfig {
   // multiple logical models can share the same backend model with different params.
   // {'<key>': {'apiModelId': String?, 'name': String?, 'type': 'chat'|'embedding', 'input': ['text','image'], 'output': [...], 'abilities': ['tool','reasoning']}}
   final Map<String, dynamic> modelOverrides;
+  final int? defaultContextWindow;
+  final Map<String, int> learnedContextWindows;
+
+  String contextWindowRoute(String modelId, {String? apiId}) {
+    final route = forModelProtocol(modelId);
+    final raw = modelOverrides[modelId];
+    final upstream =
+        apiId ??
+        (raw is Map ? ModelSpecOverride.fromJson(raw).apiModelId : null) ??
+        modelId;
+    return jsonEncode([
+      route.baseUrl,
+      route.chatPath,
+      route.providerType?.name,
+      route.useResponseApi,
+      route.location,
+      route.projectId,
+      upstream,
+    ]);
+  }
+
   final RequestBudgetOverrides requestBudget;
 
-  RequestBudget get defaultRequestBudget =>
-      classify(id, explicitType: providerType) == ProviderKind.google
-      ? RequestBudget.google
-      : const RequestBudget();
+  RequestBudget get effectiveRequestBudget =>
+      requestBudget.applyTo(const RequestBudget());
 
   RequestBudget requestBudgetForModel(String modelId) {
-    final config = forModelProtocol(modelId);
     final override = modelOverrides[modelId];
     return RequestBudgetOverrides.fromJson(
       override is Map ? override['requestBudget'] : null,
-    ).applyTo(requestBudget.applyTo(config.defaultRequestBudget));
+    ).applyTo(effectiveRequestBudget);
   }
 
   // Per-provider custom request overrides.
@@ -7732,6 +7974,8 @@ class ProviderConfig {
     this.models = const [],
     this.disabledModels = const {},
     this.modelOverrides = const {},
+    this.defaultContextWindow,
+    this.learnedContextWindows = const {},
     this.requestBudget = const RequestBudgetOverrides(),
     this.customHeaders = const <Map<String, String>>[],
     this.customBody = const <Map<String, String>>[],
@@ -7798,6 +8042,8 @@ class ProviderConfig {
     List<String>? models,
     Set<String>? disabledModels,
     Map<String, dynamic>? modelOverrides,
+    Object? defaultContextWindow = _sentinel,
+    Map<String, int>? learnedContextWindows,
     RequestBudgetOverrides? requestBudget,
     List<Map<String, String>>? customHeaders,
     List<Map<String, String>>? customBody,
@@ -7857,6 +8103,10 @@ class ProviderConfig {
     models: models ?? this.models,
     disabledModels: disabledModels ?? this.disabledModels,
     modelOverrides: modelOverrides ?? this.modelOverrides,
+    defaultContextWindow: identical(defaultContextWindow, _sentinel)
+        ? this.defaultContextWindow
+        : defaultContextWindow as int?,
+    learnedContextWindows: learnedContextWindows ?? this.learnedContextWindows,
     requestBudget: requestBudget ?? this.requestBudget,
     customHeaders: customHeaders ?? this.customHeaders,
     customBody: customBody ?? this.customBody,
@@ -7898,6 +8148,10 @@ class ProviderConfig {
 
   Map<String, dynamic> toJson() => {
     'id': id,
+    if (defaultContextWindow != null)
+      'defaultContextWindow': defaultContextWindow,
+    if (learnedContextWindows.isNotEmpty)
+      'learnedContextWindows': learnedContextWindows,
     'enabled': enabled,
     'name': name,
     'apiKey': apiKey,
@@ -7996,6 +8250,15 @@ class ProviderConfig {
         const [],
     disabledModels:
         (json['disabledModels'] as List?)?.cast<String>().toSet() ?? const {},
+    defaultContextWindow: (json['defaultContextWindow'] as int? ?? 0) > 0
+        ? json['defaultContextWindow'] as int
+        : null,
+    learnedContextWindows: {
+      for (final e
+          in (json['learnedContextWindows'] as Map? ?? const {}).entries)
+        if (e.key is String && e.value is int && (e.value as int) > 0)
+          e.key as String: e.value as int,
+    },
     modelOverrides:
         (json['modelOverrides'] as Map?)?.map(
           (k, v) => MapEntry(k.toString(), v),

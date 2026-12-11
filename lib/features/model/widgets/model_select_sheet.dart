@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -15,6 +16,7 @@ import '../../../core/providers/assistant_provider.dart';
 import '../../../core/providers/model_provider.dart';
 import '../../../core/providers/settings_provider.dart';
 import '../../../core/services/chat/chat_service.dart';
+import '../../../core/services/haptics.dart';
 import '../../../core/services/media/media_models.dart';
 import '../../../core/services/model_spec/model_spec_resolver.dart';
 import '../../../desktop/desktop_settings_page.dart'
@@ -45,6 +47,7 @@ import '../pages/model_spec_edit_page.dart';
 part 'model_selector_catalog.dart';
 part 'model_selector_controls.dart';
 part 'model_selector_list.dart';
+part 'model_selector_rail.dart';
 part 'model_selector_rows.dart';
 
 class ModelSelection {
@@ -75,6 +78,7 @@ Future<ModelSelection?> showModelSelector(
   bool allowInherit = false,
   String? inheritLabel,
   String? inheritModelName,
+  bool pinInheritAction = false,
 }) async {
   if (_modelSelectorOpen) return null;
   _modelSelectorOpen = true;
@@ -89,6 +93,7 @@ Future<ModelSelection?> showModelSelector(
       allowInherit: allowInherit,
       inheritLabel: inheritLabel,
       inheritModelName: inheritModelName,
+      pinInheritAction: pinInheritAction,
       onOpenProvider: (key) {
         if (context.mounted) openDesktopProviderSettings(context, key);
       },
@@ -277,11 +282,13 @@ class _ModelPicker extends StatefulWidget {
     required this.allowInherit,
     this.inheritLabel,
     this.inheritModelName,
+    this.pinInheritAction = false,
   });
 
   final bool desktop, allowInherit;
   final String? limitProviderKey, initialProviderKey, initialModelId;
   final String? inheritLabel, inheritModelName;
+  final bool pinInheritAction;
   final CreationModelSlot? creationSlot;
   final ValueChanged<String> onOpenProvider;
 
@@ -294,19 +301,26 @@ class _ModelPickerState extends State<_ModelPicker> {
   late final _focus = FocusNode(onKeyEvent: _onKey);
   final _list = GlobalKey<_PickerListState>();
   final _dock = GlobalKey<_ProviderDockState>();
-  final _collapsed = <String?>{};
+  final _rail = GlobalKey<_MobileProviderRailBodyState>();
   final _filteredCollapsed = <String?>{};
+  final _dockExpanded = <String?>{};
   var _filter = _ModelFilter.all;
   var _sort = false;
   late List<_PickerModel> _models;
   late Map<String, String> _providers;
+  final _providerCounts = <String, int>{};
+  int _favoriteCount = 0;
   late _PickerResults _results;
   late List<String> _pins;
   _PickerSelection? _selected;
 
   bool get _filtering =>
       _search.text.trim().isNotEmpty || _filter != _ModelFilter.all;
-  Set<String?> get _folded => _filtering ? _filteredCollapsed : _collapsed;
+  Set<String?> get _folded {
+    if (_filtering) return Set.of(_filteredCollapsed);
+    final saved = context.read<SettingsProvider>().collapsedModelSelectorGroups;
+    return _dockExpanded.isEmpty ? saved : saved.difference(_dockExpanded);
+  }
 
   @override
   void didChangeDependencies() {
@@ -331,10 +345,19 @@ class _ModelPickerState extends State<_ModelPicker> {
       widget.limitProviderKey,
       widget.creationSlot,
     );
-    _providers = {
-      for (final m in _models)
-        if (!m.favoriteOnly) m.providerKey: m.providerName,
-    };
+    _providers = {};
+    _providerCounts.clear();
+    _favoriteCount = 0;
+    for (final model in _models) {
+      if (model.pinned) _favoriteCount++;
+      if (model.favoriteOnly) continue;
+      _providers[model.providerKey] = model.providerName;
+      _providerCounts.update(
+        model.providerKey,
+        (n) => n + 1,
+        ifAbsent: () => 1,
+      );
+    }
     _applyFilters();
     if (!_results.sections.any(
       (s) => s.providerKey == null && s.models.length > 1,
@@ -366,15 +389,34 @@ class _ModelPickerState extends State<_ModelPicker> {
       _filter = filter;
       _sort = false;
       _filteredCollapsed.clear();
+      _dockExpanded.clear();
       _applyFilters();
     });
     _list.currentState?.resetPosition();
     if (widget.desktop) _focus.requestFocus();
   }
 
+  void _setGroupsCollapsed(Iterable<String?> keys, {required bool collapsed}) {
+    if (_filtering) {
+      if (collapsed) {
+        _filteredCollapsed.addAll(keys);
+      } else {
+        _filteredCollapsed.removeAll(keys);
+      }
+      return;
+    }
+    _dockExpanded.removeAll(keys);
+    unawaited(
+      context.read<SettingsProvider>().setModelSelectorGroupsCollapsed(
+        keys,
+        collapsed: collapsed,
+      ),
+    );
+  }
+
   void _toggleGroup(String? key) {
     setState(() {
-      if (!_folded.remove(key)) _folded.add(key);
+      _setGroupsCollapsed([key], collapsed: !_folded.contains(key));
       if (key == null) _sort = false;
     });
   }
@@ -382,26 +424,33 @@ class _ModelPickerState extends State<_ModelPicker> {
   void _toggleAll(bool expand) {
     setState(() {
       final keys = _results.sections.map((s) => s.providerKey);
-      if (expand) {
-        _folded.removeAll(keys);
-      } else {
-        _folded.addAll(keys);
-      }
+      _setGroupsCollapsed(keys, collapsed: !expand);
       _sort = false;
     });
     _list.currentState?.resetPosition();
   }
 
-  void _jumpTo(String key) {
-    // A dock shortcut should reveal its provider even when a filter hides it.
-    if (_filter == _ModelFilter.favorites ||
+  bool _jumpTo(String? key, {bool animate = true, bool autoExpand = true}) {
+    // A dock/rail shortcut should reveal its group even when a filter hides it.
+    if ((key != null && _filter == _ModelFilter.favorites) ||
         !_results.sections.any((s) => s.providerKey == key)) {
       _changeFilter(_ModelFilter.all, clearSearch: true);
     }
-    if (_folded.contains(key)) setState(() => _folded.remove(key));
+    var expanded = false;
+    if (autoExpand && _folded.contains(key)) {
+      expanded = true;
+      setState(() {
+        if (_filtering) {
+          _filteredCollapsed.remove(key);
+        } else {
+          _dockExpanded.add(key);
+        }
+      });
+    }
     WidgetsBinding.instance.addPostFrameCallback(
-      (_) => _list.currentState?.jumpToGroup(key),
+      (_) => _list.currentState?.jumpToGroup(key, animate: animate),
     );
+    return expanded;
   }
 
   Future<void> _edit(_PickerModel model) async {
@@ -431,6 +480,7 @@ class _ModelPickerState extends State<_ModelPicker> {
           builder: (_) => ProviderDetailPage(
             keyName: key,
             displayName: _providers[key] ?? key,
+            initialTabIndex: 1,
           ),
         ),
       );
@@ -481,12 +531,20 @@ class _ModelPickerState extends State<_ModelPicker> {
   @override
   Widget build(BuildContext context) {
     final desktop = widget.desktop;
-    final l10n = AppLocalizations.of(context)!;
+    final settings = context.watch<SettingsProvider>();
+    final twoLine = !desktop && settings.mobileModelSelectorTwoLine;
     final grouped = widget.limitProviderKey == null;
+    final useRightRail =
+        !desktop &&
+        grouped &&
+        _providers.isNotEmpty &&
+        settings.mobileModelSelectorRightRail;
+    final l10n = AppLocalizations.of(context)!;
     final canFold = grouped && _results.sections.isNotEmpty;
+    final folded = _folded;
     final allFolded =
         canFold &&
-        _results.sections.every((s) => _folded.contains(s.providerKey));
+        _results.sections.every((s) => folded.contains(s.providerKey));
     final toolbar = _PickerToolbar(
       desktop: desktop,
       search: _search,
@@ -507,21 +565,43 @@ class _ModelPickerState extends State<_ModelPicker> {
             model: widget.inheritModelName,
           )
         : null;
+    final pinned = desktop && widget.pinInheritAction && inherit != null;
+    final header = pinned
+        ? Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              toolbar,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: inherit,
+              ),
+            ],
+          )
+        : toolbar;
     final list = _PickerList(
       key: _list,
       desktop: desktop,
+      twoLine: twoLine,
+      rightRail: useRightRail,
       grouped: grouped,
       sections: _results.sections,
-      folded: Set.of(_folded),
+      folded: folded,
       selected: _selected,
       query: _search.text.trim(),
       sorting: _sort,
-      inherit: desktop ? inherit : null,
+      inherit: desktop && !pinned ? inherit : null,
       onToggle: _toggleGroup,
       onEdit: _edit,
       onSort: () => setState(() => _sort = !_sort),
       onProviderSettings: _providerSettings,
-      onVisibleGroup: (key) => _dock.currentState?.showProvider(key),
+      onVisibleGroup: (key) {
+        if (useRightRail) {
+          _rail.currentState?.showGroup(key);
+        } else {
+          _dock.currentState?.showProvider(key);
+        }
+      },
       onReset: _filtering
           ? () => _changeFilter(_ModelFilter.all, clearSearch: true)
           : null,
@@ -529,22 +609,54 @@ class _ModelPickerState extends State<_ModelPicker> {
     if (desktop) {
       return TextFieldTapRegion(
         child: _DesktopPickerPanel(
-          toolbar: toolbar,
+          toolbar: header,
           list: list,
           grouped: grouped,
         ),
       );
     }
+    final Widget body;
+    if (useRightRail) {
+      final stops = <_RailStop>[
+        if (_favoriteCount > 0)
+          _RailStop(
+            providerKey: null,
+            name: l10n.modelSelectSheetFavoritesSection,
+            modelCount: _favoriteCount,
+            folded: folded.contains(null),
+          ),
+        for (final entry in _providers.entries)
+          _RailStop(
+            providerKey: entry.key,
+            name: entry.value,
+            modelCount: _providerCounts[entry.key]!,
+            folded: folded.contains(entry.key),
+          ),
+      ];
+      body = _MobileProviderRailBody(
+        key: _rail,
+        stops: stops,
+        list: list,
+        onOpenProvider: _providerSettings,
+        onJump: (key, {required isTap}) => _jumpTo(
+          key,
+          animate: isTap,
+          autoExpand: isTap && settings.mobileModelSelectorAutoExpand,
+        ),
+      );
+    } else {
+      body = list;
+    }
     return _MobilePickerSheet(
-      toolbar: toolbar,
-      list: list,
+      toolbar: header,
+      list: body,
       inherit: inherit,
-      dock: grouped && _providers.isNotEmpty
+      dock: !useRightRail && grouped && _providers.isNotEmpty
           ? _ProviderDock(
               key: _dock,
               providers: _providers,
               selected: _selected?.providerKey,
-              onJump: _jumpTo,
+              onJump: (key) => _jumpTo(key),
               onSettings: _providerSettings,
             )
           : null,

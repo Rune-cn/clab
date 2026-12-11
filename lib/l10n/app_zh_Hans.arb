@@ -1187,6 +1187,8 @@
   "sideDrawerMenuUnpin": "取消置顶",
   "sideDrawerMenuRegenerateTitle": "重新生成标题",
   "sideDrawerMenuCopy": "复制",
+  "sideDrawerCopySucceeded": "已创建会话副本",
+  "sideDrawerCopyFailed": "创建会话副本失败",
   "sideDrawerMenuMoveTo": "移动到",
   "sideDrawerMenuDelete": "删除",
   "sideDrawerMenuSelect": "多选",
@@ -1389,6 +1391,9 @@
   "defaultModelPageChatModelSubtitle": "全局默认的聊天模型",
   "defaultModelPageTitleModelTitle": "标题总结模型",
   "defaultModelPageTitleModelSubtitle": "用于总结对话标题，默认跟随当前对话模型，也可指定其他模型。创作话题的自动命名也用它。",
+  "titleModelAutoTiming": "自动生成时机",
+  "titleModelAfterFirstMessage": "首条消息发出后",
+  "titleModelAfterFirstReply": "首轮回复完成后",
   "titleModelThinkingTitle": "是否开启思考",
   "defaultModelPageSummaryModelTitle": "摘要模型",
   "defaultModelPageSummaryModelSubtitle": "用于生成对话摘要的模型，推荐使用快速且便宜的模型",
@@ -1630,6 +1635,7 @@
   "providerDetailPageNameLabel": "名称",
   "providerDetailPageApiKeyHint": "留空则使用上层默认",
   "providerSponsorSeanAiDescription": "免注册、免填密钥，打开就能直接试聊 20 次！官网包月不限次数畅聊，不用算额度；注册、每日签到还送大量免费额度。提供入梦、DeepSeek、Gemini、Claude 等热门模型，陪伴创作、日常畅聊都拿手。",
+  "providerSponsorX6AiDescription": "一个 Key 畅用 Claude、GPT、Gemini、DeepSeek、Grok 等主流模型，完全兼容 OpenAI 接口。订阅套餐超划算，低至每月 5 美元，折合人民币每天 1 块钱。提供 Windows、Mac、安卓、iPhone、鸿蒙全平台客户端，免配置、开箱即用，新手也能轻松上手。点击注册，首充立减 20%。",
   "providerSponsorMumuApiDescription": "Mumu API ——稳定直连、不掺水、不存对话的 1:1 透明汇率中转站，覆盖 GPT、Claude、Gemini 等主流模型。\n输入 kelivo 即可领取专属限时额度！",
   "providerSponsorXinyunDescription": "机房自部署模型，致力AI情感陪伴，最强共情能力的模型deepseek v3.2-wj超越gemini",
   "providerDetailPageHideTooltip": "隐藏",
@@ -3952,7 +3958,7 @@
   "workspacesItemMore": "工作区操作",
   "workspaceToolDenied": "已拒绝",
   "workspaceToolTimeout": "超时",
-  "workspaceToolCancelled": "已取消",
+  "workspaceToolCancelled": "已停止",
   "workspaceToolInterrupted": "已中断",
   "workspaceToolEnvironmentNotReady": "沙箱环境未安装",
   "workspaceToolInstall": "安装",
@@ -3981,12 +3987,107 @@
   "workspaceToolTitleWriteFile": "写入文件",
   "workspaceToolTitleEditFile": "编辑文件",
   "workspaceToolTitleListDir": "列出目录",
-  "workspaceToolTitleGlob": "Glob",
-  "workspaceToolTitleGrep": "Grep",
+  "workspaceToolTitleGlob": "查找文件",
+  "workspaceToolTitleGrep": "搜索内容",
+  "workspaceToolStepRead": "读取 {name}",
+  "@workspaceToolStepRead": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceToolStepView": "查看 {name}",
+  "@workspaceToolStepView": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceToolStepWrite": "写入 {name}",
+  "@workspaceToolStepWrite": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceToolStepEdit": "编辑 {name}",
+  "@workspaceToolStepEdit": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceToolStepList": "列出 {path}",
+  "@workspaceToolStepList": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceToolStepGlob": "查找 {pattern}",
+  "@workspaceToolStepGlob": {
+    "placeholders": {
+      "pattern": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceToolStepGrep": "搜索「{pattern}」",
+  "@workspaceToolStepGrep": {
+    "placeholders": {
+      "pattern": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceToolGroupTitle": "查看文件",
+  "workspaceToolGroupSteps": "{count} 步",
+  "@workspaceToolGroupSteps": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceToolStop": "停止这条命令",
+  "workspaceToolWaitingOutput": "等待输出…",
+  "workspaceToolShowHiddenLines": "展开中间 {count} 行",
+  "@workspaceToolShowHiddenLines": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceToolApprovalMore": "更多",
+  "workspaceToolDurationMin": "{minutes} 分钟",
+  "@workspaceToolDurationMin": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceToolDurationMinSec": "{minutes} 分 {seconds} 秒",
+  "@workspaceToolDurationMinSec": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      },
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "workspaceToolCount": "{count}",
   "workspaceToolMoreFiles": "+{count}",
-  "workspaceToolDurationMs": "{ms}ms",
-  "workspaceToolDurationSec": "{sec}s",
+  "workspaceToolDurationMs": "{ms} 毫秒",
+  "workspaceToolDurationSec": "{sec} 秒",
   "workspaceEnvTitle": "环境",
   "workspaceEnvEngineUbuntu": "Ubuntu {version} (PRoot)",
   "workspaceEnvEngineAlpine": "Alpine {version} (iSH)",
@@ -4293,7 +4394,7 @@
   "skillsSearchClear": "清除",
   "skillsSessionEmpty": "还没有已启用的技能，请先在技能库中启用",
   "workspaceToolRunning": "运行中",
-  "workspaceToolExitCode": "exit {code}",
+  "workspaceToolExitCode": "退出码 {code}",
   "@workspaceToolExitCode": {
     "placeholders": {
       "code": {
@@ -5191,6 +5292,7 @@
   "browserAgentDescription": "在聊天中发送任务后，AI 才会操作浏览器。允许继续只解除暂停，不会自动发送消息或启动任务。",
   "browserOpenExternal": "在默认浏览器打开",
   "browserCopyLink": "复制链接",
+  "browserCopyImageAddress": "复制图片地址",
   "browserLinkCopied": "已复制链接",
   "browserUnsupported": "此平台暂不支持内置浏览器。",
   "browserStorageUnsupported": "此工作区应用需要 Android System WebView 或 Microsoft Edge WebView2 Runtime 152 及以上版本，请更新浏览器内核后重试。",
@@ -5731,7 +5833,7 @@
   "contextTaskFailed": "压缩没有完成",
   "wsDeniedSkillsReadonly": "技能目录只读。",
   "compressTaskMerging": "正在合并摘要",
-  "toolPermissionFullAccessDesc": "允许此对话直接访问本机文件、运行命令及使用已启用的联网工具，不再逐次询问。",
+  "toolPermissionFullAccessDesc": "允许此对话直接访问本机文件、运行命令、使用已启用的联网工具，并通过已开启的应用控制修改设置。",
   "compressStaleSnack": "压缩完成前聊天已经改过，这次结果没有采用。需要的话再压一次。",
   "worldBookCopyEntries": "复制到…",
   "contextEditEmpty": "摘要不能为空。如果想不再带上之前的聊天，请用「清空上下文」。",
@@ -5743,7 +5845,7 @@
   "contextOriginalMessages": "查看原始消息",
   "storageSpaceDeleteImagesConfirmMessage": "删除 {count} 张图片？相关聊天图片、工具截图及其会话副本将无法再查看或使用。正在使用的头像与背景会保留。",
   "chatInputBarQueuedAfterCompress": "压缩完成后发送",
-  "toolPermissionFullAccessDescMobile": "允许此对话在沙箱和已授权文件夹内自动执行工具，不再逐次询问。",
+  "toolPermissionFullAccessDescMobile": "允许此对话自动使用沙箱和已授权文件夹内的工具，并通过已开启的应用控制修改设置。",
   "compressTaskAdjustRetry": "调整选项后重试",
   "contextDetailLegacy": "来自旧版本的清空记录",
   "contextDetailCurrent": "当前上下文",
@@ -6063,7 +6165,9 @@
   "imageContextEmpty": "还没有图片",
   "imageContextUnavailable": "当前上下文无法读取这张图片。",
   "imageContextEntryDescription": "查看和管理本轮使用的图片",
-  "imageContextAutomaticDescription": "优先保留你上传的图片，分批收起较早的工具图片。",
+  "imageContextAutomaticDescription": "超过保留张数或图片预算时收起旧图，优先保留你上传的图片。",
+  "imageContextHistoryLimit": "历史图片保留张数",
+  "imageContextBudgetOnly": "仅按图片预算",
   "imageContextActionsHint": "可逐张排除、固定以优先保留，或再次添加到输入框。",
   "imageContextEmptyDescription": "发送图片或让工具读取图片后，会显示在这里。",
   "imageContextUserImages": "你上传的图片",
@@ -6077,9 +6181,9 @@
   "contextOperationsTitle": "压缩与清空记录",
   "contextOperationsLoadMore": "展开更多",
   "contextOperationsDescription": "查看压缩和清空的记录，也可以撤销",
-  "contextOperationsEmpty": "还没有压缩或清空的记录。",
-  "contextOperationsStored": "聊天记录里有 {count} 条消息",
-  "contextOperationsEffective": "下次发送会带上：{summaries} 条摘要，以及 {messages} 条原文",
+  "contextOperationsEmpty": "暂无记录",
+  "contextOperationsStored": "共 {count} 条消息",
+  "contextOperationsEffective": "下次发送 · {summaries, plural, =0{} other{{summaries} 条摘要、}}{messages} 条原文",
   "contextOperationsScope": "已按当前的历史条数上限计算。系统说明、记忆、工具和还没发送的输入会另外算进上下文。点一条记录可以查看摘要、对应的原文范围，或撤销。",
   "contextOperationsLoadFailed": "无法加载这些记录，请再试一次。",
   "compressNewConversation": "压缩并新建会话",
@@ -6127,15 +6231,15 @@
   "compressionRoleplay": "角色扮演",
   "compressionOriginalPrompt": "我的原提示词",
   "compressionMore": "更多设置",
-  "compressionFocus": "这次希望重点留下的内容",
-  "compressionFocusHint": "可选：关键决定、任务进展、人物状态",
+  "compressionFocus": "压缩重点（可选）",
+  "compressionFocusHint": "例如：关键决定、待办事项",
   "compressionForConversation": "用于此会话",
   "compressionFollowGlobal": "跟随全局默认",
   "compressionSetGlobal": "设为全局默认",
   "compressionGlobalDescription": "只影响跟随全局默认的会话。已经单独改过设置的会话不受影响。",
   "compressionAutoTitle": "自动压缩",
   "compressionAutoOff": "关闭",
-  "compressionAutoNotify": "仅提醒",
+  "compressionAutoNotify": "询问",
   "compressionAutoOn": "自动",
   "compressionNearLimit": "这次对话快到模型能记住的上限了。可以继续发送，也可以先压缩一下。",
   "compressionKeepTurns": "保留最近",
@@ -6144,20 +6248,20 @@
   "compressionTrigger": "用量达到",
   "compressionTarget": "目标用量",
   "compressionWindow": "自动压缩估算窗口",
-  "compressionReference": "使用背景参考资料",
+  "compressionReference": "参考系统提示、世界书与记忆",
   "compressionReferenceHint": "摘要可参考助手的系统提示词、与这段历史匹配的世界书和当时保存的记忆。发生过的事和角色知道的事以聊天记录为准。",
-  "compressionInstructionInjections": "压缩时参考指令注入",
+  "compressionInstructionInjections": "包含指令注入",
   "compressionInstructionInjectionsHint": "将当前对话启用的指令卡作为参考资料发给摘要模型。",
-  "compressionToolReferences": "已读过的工具结果只保留引用",
+  "compressionToolReferences": "已读工具结果转为引用",
   "compressionToolReferencesHint": "只在可以使用工具时生效。最新还没读过的结果会完整保留；已经读过的只留下引用，需要时可以再查看原记录，但不能改。",
-  "compressionSummaryScan": "压缩后的摘要也用来匹配世界书关键词",
+  "compressionSummaryScan": "用摘要匹配世界书关键词",
   "compressionChatModel": "跟随当前对话模型",
-  "compressionManageTemplates": "管理模板与方案",
+  "compressionManageTemplates": "管理模板",
   "compressionLocalPreview": "预览发送内容 · 不调用模型",
   "compressionTry": "试生成摘要 · 会消耗模型用量",
   "compressionPreviewOnly": "先生成一份预览，你看过后再决定要不要用。",
   "compressionTemplateChanged": "新模板只用于之后的摘要，已经生成的摘要不会改。如果想补回细节，可以从原文重新生成。",
-  "compressionRange": "压缩 {count} 条历史 · 保留 {turns} 轮原文",
+  "compressionRange": "压缩 {count} 条消息{turns, plural, =0{} other{，保留最近 {turns} 轮}}",
   "compressionCalls": "向模型请求了 {count} 次",
   "compressionActualUsage": "摘要模型实际用量",
   "compressionUsageValues": "输入 {input} · 输出 {output} tokens",
@@ -6302,7 +6406,7 @@
   "compressionBudgetHint": "这里的百分比，是按当前还能发给模型的输入容量计算的。",
   "compressionPreviewAction": "本地预览",
   "compressionSaveRecipeAction": "保存方案",
-  "compressionManualRange": "本次压缩范围",
+  "compressionManualRange": "压缩范围",
   "compressionScopeKeepHint": "最近这几轮保留原文，更早的收成摘要。自动压缩也用这个轮数。",
   "compressionScopeAllHint": "把当前能看到的历史全部收成摘要，不单独保留最近原文。原来的消息仍然可以查看。",
   "compressionScopeStartHint": "在字数限制内，选较早的完整消息来压缩，没选中的仍保留原文。",
@@ -6314,11 +6418,12 @@
   "requestBudgetReset": "恢复默认",
   "requestBudgetSingleImage": "单张图片（MiB）",
   "requestBudgetTotalImages": "图片合计（MiB）",
+  "requestBudgetUnlimited": "不限制",
   "requestBudgetImageCount": "图片数量",
   "requestBudgetBody": "请求体（MiB）",
   "requestBudgetProviderHelp": "这些是发送前的本地检查，不代表供应商上限。留空使用提示中的默认值。图片大小按 Base64 编码后计算；请求体大小包含完整 JSON。",
   "requestBudgetModelHelp": "为此模型覆盖本地发送限制。留空继承提示中的供应商设置。图片大小按 Base64 编码后计算；请求体大小包含完整 JSON。",
-  "requestBudgetRetentionHelp": "调大限制不会增加自动保留的历史图片，可固定需要保留的图片。较大的预算会增加设备内存占用。",
+  "requestBudgetRetentionHelp": "自动管理图片时，会同时遵循这里的预算和「图片上下文」中设置的保留张数。较大的预算会增加设备内存占用。",
   "requestBudgetInvalid": "请输入正数大小和正整数图片数量，或留空继承默认值。",
   "requestBudgetBytes": "{mib} MiB（{bytes} 字节）",
   "requestBudgetSingleError": "Kelivo 本地预检：本次请求第 {index} 张图片编码后为 {actual}，超过单张预算 {limit}。",
@@ -6445,7 +6550,7 @@
   "storageImageSourceBusy": "正在生成回复，请在回复结束后再查看。",
   "storageImageSourceFailed": "查找原消息失败，请重试。",
   "storageAttachmentDetailsTitle": "文件信息",
-  "compressionCarryTitle": "原样带上你之前说的话",
+  "compressionCarryTitle": "保留我的原话",
   "compressionCarryHint": "收进摘要的那部分里，你发过的消息会原文一起发给模型，不只留下摘要里的转述。",
   "compressionCarryCountLabel": "带上最近",
   "compressionCarryUnit": "条",
@@ -6563,6 +6668,7 @@
   "worldBookGroupActions": "分组操作",
   "worldBookGroupLabel": "分组",
   "worldBookOrder": "调整注入顺序",
+  "worldBookGroupOrder": "调整分组顺序",
   "worldBookGroupSelectedBooks": "已选 {count} 本",
   "worldBookGroupUngrouped": "未分组",
   "worldBookGroupNew": "新建分组",
@@ -6640,7 +6746,7 @@
   "creationEmptyTitle": "从你的创意开始",
   "creationEmptyBody": "描述想要的作品，发送第一条提示词后会新建一个话题，之后的修改也会留在这里。",
   "creationAddReference": "添加参考图",
-  "creationReferenceTooLarge": "参考图总大小不能超过 20 MB。",
+  "creationReferenceTooLarge": "每张参考图最大为 {limit} MiB。",
   "creationImageUse": "图片用途",
   "creationAutoProtocol": "自动 · {protocol}",
   "creationProtocolFirstFrameOnly": "{protocol}（仅首帧）",
@@ -7105,6 +7211,9 @@
   "tokenUsageLastRequest": "最后一次请求",
   "tokenUsageWholeTurn": "整轮累计",
   "tokenUsageContext": "占上下文窗口 {percent} · {window}",
+  "tokenUsageConversationCost": "当前话题累计费用",
+  "tokenUsagePricedConversationCost": "话题累计费用（仅已计价）",
+  "tokenUsageShowConversationCost": "在用量详情中显示话题累计费用",
   "tokenUsageCacheSavings": "缓存节省 {amount}",
   "tokenUsagePosition": "位置",
   "tokenUsageCorner": "右下角",
@@ -7146,5 +7255,77 @@
   "messageFavoritesVersion": "版本 {index}/{count}",
   "messageFavoritesDeleteNotice": "其中有 {count} 条收藏的回答，删除后也会从收藏中移除。",
   "messageFavoritesKeyOpen": "回到原对话",
-  "messageFavoritesCopy": "复制"
+  "messageFavoritesCopy": "复制",
+  "compressionSettingsTitle": "上下文压缩",
+  "compressionQuickAction": "立即压缩",
+  "compressionCustomAction": "自定义压缩",
+  "compressionEnableGlobal": "全局开启自动压缩",
+  "compressionDisableChat": "本对话不再提醒",
+  "compressionCompressAndSend": "压缩并发送",
+  "compressionConfirmMultiple": "多次摘要请求前询问",
+  "compressionMultipleNotice": "这次压缩预计需要 {count} 次请求，约读 {tokens} tokens。",
+  "compressionAlwaysAllow": "以后允许多次请求",
+  "compressionOverflowNotice": "这次请求超过了模型的上下文上限。",
+  "compressionLearnedWindow": "服务商报错确认",
+  "compressionProviderWindow": "未识别模型的默认上下文窗口",
+  "compressionProviderWindowHint": "Token 数，可留空",
+  "compressionTriggerPoint": "预计在输入达到 {tokens} tokens 时触发压缩。",
+  "compressionProgressAvailable": "已保存 {count} 段，可以继续压缩。",
+  "compressionTruncated": "摘要模型的输出在完成前被截断。",
+  "compressionModelRefused": "摘要模型拒绝处理这段内容。",
+  "compressionThisChatAuto": "本对话自动压缩",
+  "compressionCustomize": "自定义",
+  "compressionSources": "原文与附件",
+  "compressionContinueInNewChat": "在新对话中继续",
+  "compressionViaServer": "OpenAI 原生压缩",
+  "compressionFollowChat": "跟随对话",
+  "compressionAutoRules": "自动压缩规则",
+  "compressionSummaryContent": "摘要内容",
+  "compressionHttpSource": "模型服务（HTTP {status}）",
+  "compressionProviderSource": "模型服务",
+  "compressionLocalSource": "本地处理",
+  "compressionNetworkSource": "网络连接",
+  "compressionUnknownSource": "原因未明",
+  "compressionHttpAuthFailed": "验证失败，请检查模型凭据。",
+  "compressionHttpDenied": "模型服务拒绝访问。",
+  "compressionHttpUnavailable": "服务暂时不可用。",
+  "compressionPartsDone": "已完成 {count} 段",
+  "compressionMethod": "压缩方式",
+  "compressionTextSummary": "文本摘要",
+  "compressionBackgroundAndTools": "背景与工具",
+  "displaySettingsPageModelSelectorTitle": "模型选择器",
+  "displaySettingsPageModelSelectorTwoLineTitle": "舒展双行显示",
+  "displaySettingsPageModelSelectorTwoLineSubtitle": "模型名独占上方、能力胶囊排在下方，适合中转长模型名与多模态模型。",
+  "displaySettingsPageModelSelectorRightRailTitle": "右侧供应商滑动索引",
+  "displaySettingsPageModelSelectorRightRailSubtitle": "上下滑动可定位分组，按住供应商图标不动可打开该供应商的模型列表。",
+  "displaySettingsPageModelSelectorAutoExpandTitle": "点按索引时展开分组",
+  "displaySettingsPageModelSelectorAutoExpandSubtitle": "点按右侧索引可展开对应分组，滑动时保留原来的折叠状态。",
+  "modelSelectSheetRailModelCount": "{count} 个模型",
+  "modelSelectSheetRailExpandedBadge": "已展开",
+  "modelSelectSheetRailSemanticsLabel": "供应商快捷索引",
+  "appControlTitle": "应用控制",
+  "appControlSubtitle": "允许助手查看和修改 Kelivo 设置、查阅应用用法。",
+  "appControlEnableAction": "开启",
+  "appControlEnableTitle": "开启应用控制",
+  "appControlEnableIntro": "{name}将可以查看和修改 Kelivo 的设置。",
+  "appControlDirectTitle": "直接执行",
+  "appControlDirectBody": "读取日志和设置，新增供应商，修改提示词或世界书。可撤销的改动会在对话里显示撤销按钮。",
+  "appControlAskTitle": "先问你",
+  "appControlAskBody": "删除、替换密钥、更换地址、配置本地 MCP 命令、设置定时任务及批量修改会请求批准。",
+  "appControlLimitsTitle": "权限范围之外",
+  "appControlLimitsBody": "无法读取已保存的密钥、给自己开放工具权限、备份或恢复应用数据。",
+  "appControlWebNotice": "这个助手还可以读取网页。网页里的内容可能影响它请求的设置改动。",
+  "appControlReadGroup": "查阅",
+  "appControlFillKey": "填写密钥",
+  "appControlUndoChanged": "这一步之后，对象或它的引用已发生变化。",
+  "appControlUndoUnavailable": "这一步当前无法在此处撤销。",
+  "appControlImpact": "连带影响",
+  "appControlEffect": "{kind, select, credential{旧密钥不会保留。} endpoint{已保存的凭据可能会发往新地址。} localCommand{连接时会在本机启动此进程。} schedule{任务会在你不在场时运行并消耗模型额度。} bulk{将修改多个已有条目。} delete{删除后无法撤销。} overwrite{现有文件内容将被替换。} currentConversation{当前对话正在使用此供应商。} selected{当前选择将会变更。} other{{kind}}}",
+  "appControlConversationReferences": "{count} 个对话将恢复使用各自助手的模型。",
+  "appControlModelReference": "将清空{slot}的模型选择。",
+  "appControlAction": "{action, select, list{列出} show{查看} help{查阅} add{新增} set{修改} remove{删除} enable{启用} disable{停用} fetch{拉取} clear{清空} open{打开} assign{分配} choose{选择} import{导入} export{导出} other{查看}}{object} {target}",
+  "appControlFailed": "没有执行",
+  "appControlKeyState": "{state, select, set{已设置} other{未设置}}",
+  "appControlEditConflict": "编辑期间设置已变更，请重新打开查看最新内容。",
+  "appControlUndoHistoryFailed": "改动已撤销，聊天记录未能保存这一步的最新状态。"
 }
