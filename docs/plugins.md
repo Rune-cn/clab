@@ -225,8 +225,9 @@ slot entries, and the tools a package declares in its manifest. A tool of a
 plugin that is not switched on for the current assistant is dropped from the
 request, even though `@clab/plugin-tools` still lists it — the tool name
 `plugin_<id>_<tool>` is mapped back to its package before the request goes
-out. Tools registered by `@clab/node-host` are outside that gate: the host
-registers them process-wide, so they stay visible to every assistant.
+out. Tools registered by `@clab/node-host` are gated the same way: the host
+reports a tool -> plugin map (`tool_owners`) with every prompt-contribution
+reply, and a tool whose package is off for this assistant is dropped too.
 
 ## 9. Distribution
 

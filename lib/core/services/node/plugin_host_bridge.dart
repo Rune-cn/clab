@@ -56,6 +56,29 @@ class PluginHostBridge {
   static const String defaultServerId = 'clab_node_host';
   static const String promptTool = 'prompt_contributions';
   static const String slotsTool = 'slots_list';
+  static const String statusTool = 'host_status';
+
+  static Map<String, String> _toolOwners = const <String, String>{};
+
+  /// Tool name to plugin id, from the last successful host reply. Empty until
+  /// the host has answered once, which keeps the gate open for every tool it
+  /// cannot attribute.
+  static Map<String, String> get toolOwners => _toolOwners;
+
+  static void _rememberOwners(Map<String, dynamic> payload) {
+    final raw = payload['tool_owners'];
+    if (raw is! Map) {
+      _toolOwners = const <String, String>{};
+      return;
+    }
+    final next = <String, String>{};
+    raw.forEach((key, value) {
+      if (key is String && value is String && value.isNotEmpty) {
+        next[key] = value;
+      }
+    });
+    _toolOwners = next;
+  }
 
   final McpProvider? provider;
 
@@ -93,7 +116,13 @@ class PluginHostBridge {
       'assistant_id': assistantId,
       'conversation_id': conversationId,
     });
-    final append = payload?['system_append'];
+    if (payload == null) {
+      // A host that cannot answer must not keep yesterday's owners alive.
+      _toolOwners = const <String, String>{};
+      return '';
+    }
+    _rememberOwners(payload);
+    final append = payload['system_append'];
     return append is String ? append.trim() : '';
   }
 

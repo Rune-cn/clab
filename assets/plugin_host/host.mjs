@@ -88,6 +88,15 @@ function toolList() {
   }));
 }
 
+function toolOwners() {
+  const out = {};
+  for (const [name, tool] of tools) {
+    if (tool.pluginId === SERVER_INFO.name) continue;
+    out[name] = tool.pluginId;
+  }
+  return out;
+}
+
 function registerTool(pluginId, name, schema, handler) {
   if (typeof name !== 'string' || name.length === 0) {
     throw new TypeError('ctx.tool(name, schema, handler): name must be a non-empty string');
@@ -231,7 +240,12 @@ async function promptContributions(args) {
       log('error', '[' + entry.pluginId + '] prompt contributor failed: ' + describeError(error));
     }
   }
-  return { system_append: items.map((each) => each.text).join('\n\n'), items, errors };
+  return {
+    system_append: items.map((each) => each.text).join('\n\n'),
+    items,
+    errors,
+    tool_owners: toolOwners(),
+  };
 }
 
 async function slotEntries(args) {
@@ -361,6 +375,7 @@ registerTool('@clab/node-host', 'host_status', {
   hostDir: HOST_DIR,
   configPath: CONFIG_PATH,
   tools: Array.from(tools.keys()),
+  tool_owners: toolOwners(),
   prompts: prompts.length,
   slots: slots.length,
   loadErrors,

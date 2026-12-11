@@ -520,7 +520,7 @@ DSH 插件本体是 cordis 包（JS），Android 上没有 Node 就永远跑不�
 
 #### 1.16.5 已知限制
 
-- tools/list 不按助手过滤：工具是进程级注册的；应用侧插件工具已在 `_buildMcpToolDefinitions` 按 `PluginToolsServerEngine.isToolAllowed` 过滤（见 §1.20），只有 @clab/node-host 注册的工具仍是进程级。
+- tools/list 不按助手过滤：工具是进程级注册的；`_buildMcpToolDefinitions` 会在下发前按助手过滤应用内插件工具与 node-host 插件工具（见 §1.20）。
 - 宿主贡献的 slot 文案不支持 `=` 开头的 Lua 表达式（那是应用内插件的能力）。
 - 宿主没安装或 `@clab/node-host` 停用时整条链路静默为空，界面上没有提示。
 - 每个挂载点的一次构建最多触发一次 MCP 往返；同一会话内不会主动刷新插槽内容。
@@ -641,6 +641,11 @@ DSH 插件本体是 cordis 包（JS），Android 上没有 Node 就永远跑不�
   （静态 `_ownerByTool`，每次重建覆盖），对外暴露 `ownerOfTool(name)` 与
   `isToolAllowed(name, isEffective:)`；未归属的工具（`plugin_tools_catalog`、
   其他服务器的工具）一律保留。
+- `PluginHostBridge.promptContributions` 顺带解析宿主回的 `tool_owners` 存进静态
+  `PluginHostBridge.toolOwners`；宿主回 null（不可达/报错）时清空，避免用上一轮的
+  归属误伤；宿主自己的工具由宿主在 `toolOwners()` 里排除。
+- `ToolHandlerService._pluginToolAllowed` 先问 `PluginToolsServerEngine` 的归属，再问
+  宿主的归属表，任一判定为「本助手未启用」就丢弃；两张表都没有的工具一律保留。
 - `ToolHandlerService._buildMcpToolDefinitions` 在 `listAvailableToolsForAssistant`
   之后按 `PluginProvider.isEffective(id, assistantId: assistant?.id)` 过滤，
   过滤后为空直接返回空表（不发 tools 字段）。
@@ -650,8 +655,11 @@ DSH 插件本体是 cordis 包（JS），Android 上没有 Node 就永远跑不�
 
 #### 1.20.3 仍然存在的限制
 
-- `@clab/node-host` 注册的工具没有进索引（宿主自己起名），仍对所有助手可见；
-  要收口需要宿主在 `host_status` 里暴露 tool→pluginId 归属。
+- `@clab/node-host` 的工具归属来自宿主的 `tool_owners`（`prompt_contributions` 与
+  `host_status` 都带）：它是每次请求结算出来的静态快照，宿主不可达或本轮没跑过
+  `prompt_contributions` 时为空，此时一律放行（fail-open）。
+- 宿主自己的三个工具（`host_status` / `prompt_contributions` / `slots_list`）不进
+  归属表，所以不受助手开关影响。
 - `plugin_tools_catalog` 的报告仍显示全局 `enabled`，不显示「本助手是否启用」。
 
 #### 1.20.4 验收
@@ -660,6 +668,10 @@ DSH 插件本体是 cordis 包（JS），Android 上没有 Node 就永远跑不�
 - `test/core/services/mcp/plugin_tools_server_test.dart` 16 通过（新增「归属记录」
   与「按插件开关隐藏」两条）；`test/core/services/mcp` 220 通过 1 跳过；
   `test/core/plugins` 54 通过。
+- `test/core/services/node` 20 通过（`plugin_host_bridge_test.dart` 新增「归属随
+  `prompt_contributions` 落地」与「宿主不可达时清空」两条）。
+- 宿主冒烟（node v22，D:/dev/tmp/hostsmoke/smoke3.mjs）：`prompt_contributions` 与
+  `host_status` 都回 `tool_owners={"notes_write":"smoke"}`，宿主自己的三个工具不在表里。
 
 ## 2. 产品能力（读懂这个仓库的前提）
 

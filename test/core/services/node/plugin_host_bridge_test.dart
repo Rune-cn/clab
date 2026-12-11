@@ -22,6 +22,35 @@ PluginHostBridge _bridge(
 }
 
 void main() {
+  group('tool owners', () {
+    test('prompt contributions carry the host tool owners', () async {
+      final bridge = _bridge((serverId, tool, args) async {
+        return _text(
+          '{"system_append":"x","items":[],"tool_owners":{"search":"js-search","echo":"demo"}}',
+        );
+      });
+
+      await bridge.promptContributions(userText: 'hello');
+
+      expect(PluginHostBridge.toolOwners, <String, String>{
+        'search': 'js-search',
+        'echo': 'demo',
+      });
+    });
+
+    test('an unreachable host clears the owners instead of keeping them', () async {
+      final first = _bridge((serverId, tool, args) async {
+        return _text('{"tool_owners":{"search":"js-search"}}');
+      });
+      await first.promptContributions(userText: 'hello');
+      expect(PluginHostBridge.toolOwners, isNotEmpty);
+
+      final gone = _bridge((serverId, tool, args) async => null);
+      expect(await gone.promptContributions(userText: 'hello'), '');
+      expect(PluginHostBridge.toolOwners, isEmpty);
+    });
+  });
+
   group('prompt contributions', () {
     test('returns the trimmed system append sent by the host', () async {
       String? seenTool;

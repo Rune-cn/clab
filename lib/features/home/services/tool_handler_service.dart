@@ -32,6 +32,7 @@ import '../../../core/services/chat/chat_service.dart';
 import '../../../core/services/browser/browser_tools_service.dart';
 import '../../../core/services/mcp/mcp_tool_service.dart';
 import '../../../core/services/mcp/plugin_tools/plugin_tools_server.dart';
+import '../../../core/services/node/plugin_host_bridge.dart';
 import '../../../core/services/memory/memory_pipeline.dart';
 import '../../../core/services/memory/memory_tools.dart';
 import '../../../core/services/search/search_tool_service.dart';
@@ -322,6 +323,24 @@ class ToolHandlerService {
     }
   }
 
+  /// Whether a plugin-owned tool may reach this assistant. Two sources of
+  /// ownership exist: the app-side engine encodes the plugin id in the tool
+  /// workspace node host reports its own map. A tool nobody claims stays.
+  bool _pluginToolAllowed(
+    String name,
+    PluginProvider provider,
+    String? assistantId,
+  ) {
+    bool effective(String id) =>
+        provider.isEffective(id, assistantId: assistantId);
+    if (!PluginToolsServerEngine.isToolAllowed(name, isEffective: effective)) {
+      return false;
+    }
+    final hostOwner = PluginHostBridge.toolOwners[name];
+    if (hostOwner == null) return true;
+    return effective(hostOwner);
+  }
+
   PluginProvider? _pluginProvider() {
     try {
       return contextProvider.read<PluginProvider>();
@@ -486,13 +505,7 @@ class ToolHandlerService {
     final exposed = pluginProvider == null
         ? tools
         : tools
-              .where(
-                (t) => PluginToolsServerEngine.isToolAllowed(
-                  t.name,
-                  isEffective: (id) =>
-                      pluginProvider.isEffective(id, assistantId: assistant?.id),
-                ),
-              )
+              .where((t) => _pluginToolAllowed(t.name, pluginProvider, assistant?.id))
               .toList(growable: false);
 
     if (exposed.isEmpty) return [];
